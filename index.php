@@ -19,30 +19,30 @@ try {
     $stmt->execute(['open']);
     $items = $stmt->fetchAll();
 } catch (PDOException $e) {
-    // Tabel items belum dibuat oleh Anggota B / SQL belum di-import.
     $dbReady = false;
 }
 
 include __DIR__ . '/includes/header.php';
 ?>
 
-<section class="hero-banner p-4 p-md-5 mb-4 shadow-sm">
+<section class="hero-banner p-4 p-md-5 mb-5">
     <div class="row align-items-center">
         <div class="col-lg-8">
-            <h1 class="display-6 fw-bold mb-2">Lost &amp; Found Kampus</h1>
-            <p class="lead mb-3">
-                Laporkan barang hilang atau temuan di lingkungan kampus dengan proses verifikasi klaim yang aman dan terpantau.
+            <span class="hero-kicker mb-3">Portal Barang Kampus</span>
+            <h1 class="display-6 fw-bold mb-3">Temukan Kembali Barangmu dengan Lebih Tenang</h1>
+            <p class="mb-4 opacity-75" style="max-width: 56ch;">
+                Laporkan barang hilang atau temuan di area kampus lengkap dengan verifikasi klaim yang aman, jelas statusnya, dan mudah dipantau.
             </p>
             <div class="d-flex flex-wrap gap-2">
-                <a href="<?= e(base_url('items/index.php')) ?>" class="btn btn-light fw-semibold">
+                <a href="<?= e(base_url('items/index.php')) ?>" class="btn btn-primary">
                     Cari Barang
                 </a>
                 <?php if (!empty($_SESSION['user_id'])): ?>
-                    <a href="<?= e(base_url('items/create.php')) ?>" class="btn btn-outline-light">
+                    <a href="<?= e(base_url('items/create.php')) ?>" class="btn btn-mist-glass">
                         + Lapor Barang
                     </a>
                 <?php else: ?>
-                    <a href="<?= e(base_url('auth/register.php')) ?>" class="btn btn-outline-light">
+                    <a href="<?= e(base_url('auth/register.php')) ?>" class="btn btn-mist-glass">
                         Daftar Akun
                     </a>
                 <?php endif; ?>
@@ -51,9 +51,12 @@ include __DIR__ . '/includes/header.php';
     </div>
 </section>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2 class="h4 mb-0">Laporan Terbaru (Status Open)</h2>
-    <a href="<?= e(base_url('items/index.php')) ?>" class="btn btn-sm btn-outline-primary">Lihat Semua</a>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h2 class="h4 fw-bold mb-1">Laporan Terbaru</h2>
+        <p class="text-muted small mb-0">Barang berstatus terbuka yang menunggu pemilik atau penemu.</p>
+    </div>
+    <a href="<?= e(base_url('items/index.php')) ?>" class="btn btn-sm btn-mist-soft">Lihat Semua</a>
 </div>
 
 <?php if (!$dbReady): ?>
@@ -61,25 +64,30 @@ include __DIR__ . '/includes/header.php';
         Database belum berisi tabel <code>items</code>. Silakan import file SQL di folder <code>database/</code> terlebih dahulu.
     </div>
 <?php elseif (empty($items)): ?>
-    <div class="alert alert-secondary">
-        Belum ada laporan barang berstatus <strong>open</strong> saat ini.
+    <div class="card">
+        <div class="card-body text-center py-5">
+            <p class="text-muted mb-3">Belum ada laporan barang berstatus <strong>open</strong> saat ini.</p>
+            <?php if (!empty($_SESSION['user_id'])): ?>
+                <a href="<?= e(base_url('items/create.php')) ?>" class="btn btn-primary btn-sm">Buat Laporan Pertama</a>
+            <?php endif; ?>
+        </div>
     </div>
 <?php else: ?>
     <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
         <?php foreach ($items as $item): ?>
             <div class="col">
-                <div class="card h-100 card-hover border-0 shadow-sm">
+                <div class="card h-100 card-hover">
                     <?php if (!empty($item['photo'])): ?>
                         <img src="<?= e(base_url('uploads/' . $item['photo'])) ?>"
                              class="card-img-top item-card-img img-fluid"
                              alt="<?= e($item['title']) ?>">
                     <?php else: ?>
-                        <div class="item-card-img d-flex align-items-center justify-content-center text-muted">
-                            Tidak ada foto
+                        <div class="item-card-img item-placeholder d-flex align-items-center justify-content-center">
+                            Tanpa Foto
                         </div>
                     <?php endif; ?>
-                    <div class="card-body d-flex flex-column">
-                        <div class="mb-2">
+                    <div class="card-body p-4 d-flex flex-column">
+                        <div class="d-flex flex-wrap gap-2 mb-3">
                             <?php if ($item['type'] === 'lost'): ?>
                                 <span class="badge bg-danger">Hilang</span>
                             <?php else: ?>
@@ -89,16 +97,16 @@ include __DIR__ . '/includes/header.php';
                                 <span class="badge bg-secondary"><?= e($item['category_name']) ?></span>
                             <?php endif; ?>
                         </div>
-                        <h3 class="h5 card-title"><?= e($item['title']) ?></h3>
-                        <p class="card-text text-muted small flex-grow-1">
+                        <h3 class="h5 fw-bold card-title mb-2"><?= e($item['title']) ?></h3>
+                        <p class="card-text text-muted small flex-grow-1 mb-3">
                             <?= e(mb_strimwidth($item['description'] ?? '', 0, 100, '...')) ?>
                         </p>
-                        <div class="small text-muted mb-2">
-                            Lokasi: <?= e($item['location_name'] ?? '-') ?>
+                        <div class="d-flex justify-content-between align-items-center pt-2">
+                            <span class="small text-muted"><?= e($item['location_name'] ?? '-') ?></span>
+                            <a href="<?= e(base_url('items/detail.php?id=' . (int)$item['id'])) ?>" class="btn btn-mist-soft btn-sm">
+                                Detail
+                            </a>
                         </div>
-                        <a href="<?= e(base_url('items/detail.php?id=' . (int)$item['id'])) ?>" class="btn btn-outline-primary btn-sm mt-auto">
-                            Lihat Detail
-                        </a>
                     </div>
                 </div>
             </div>
