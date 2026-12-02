@@ -2,6 +2,7 @@
 require_once '../config/db.php';
 require_once '../includes/csrf.php';
 require_once '../includes/auth_check.php';
+require_once '../includes/functions.php';
 
 // Jika sudah login, tidak perlu daftar lagi
 if (isset($_SESSION['user_id'])) {
@@ -52,70 +53,65 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $success = "Registrasi berhasil! Silakan login menggunakan akun barumu.";
     }
 }
+$pageTitle = 'Daftar Akun';
+include __DIR__ . '/../includes/header.php';
 ?>
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Register - Lost & Found Kampus</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
-<div class="container py-5">
-    <div class="row justify-content-center">
-        <div class="col-12 col-sm-8 col-md-6 col-lg-5">
-            <div class="card shadow-sm border-0">
-                <div class="card-body p-4">
-                    <h4 class="mb-1 text-center fw-bold">Daftar Akun</h4>
-                    <p class="text-muted text-center small mb-4">Lost & Found Kampus</p>
+<div class="row justify-content-center my-auto w-100 mx-0">
+    <div class="col-12 col-sm-10 col-md-8 col-lg-6 col-xl-5 px-0">
+        <div class="card">
+            <div class="card-body p-4">
+                <div class="text-center mb-3">
+                    <h1 class="h4 fw-bold mb-1">Daftar Akun</h1>
+                    <p class="text-muted small mb-0">Lost &amp; Found Kampus</p>
+                </div>
 
-                    <?php if (!empty($errors)): ?>
-                        <div class="alert alert-danger py-2">
-                            <ul class="mb-0 ps-3 small">
-                                <?php foreach ($errors as $err): ?>
-                                    <li><?= e($err) ?></li>
-                                <?php endforeach; ?>
-                            </ul>
-                        </div>
-                    <?php endif; ?>
+                <?php if (!empty($errors)): ?>
+                    <div class="alert alert-danger py-2 mb-3">
+                        <ul class="mb-0 ps-3 small">
+                            <?php foreach ($errors as $err): ?>
+                                <li><?= e($err) ?></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+                <?php endif; ?>
 
-                    <?php if ($success): ?>
-                        <div class="alert alert-success small">
-                            <?= e($success) ?> <a href="login.php" class="fw-bold">Login di sini</a>
-                        </div>
-                    <?php endif; ?>
+                <?php if ($success): ?>
+                    <div class="alert alert-success small py-2 mb-3">
+                        <?= e($success) ?> <a href="login.php" class="fw-bold text-decoration-none">Login di sini</a>
+                    </div>
+                <?php endif; ?>
 
-                    <form method="POST" action="">
-                        <?= csrfInput() ?>
-                        <div class="mb-3">
-                            <label class="form-label">Nama Lengkap <span class="text-danger">*</span></label>
-                            <input type="text" name="nama" class="form-control" value="<?= e($_POST['nama'] ?? '') ?>" required>
+                <form method="POST" action="">
+                    <?= csrfInput() ?>
+                    <div class="row g-3">
+                        <div class="col-12 col-sm-7">
+                            <label class="form-label small fw-semibold mb-1">Nama Lengkap <span class="text-danger">*</span></label>
+                            <input type="text" name="nama" class="form-control" placeholder="Nama lengkap" value="<?= e($_POST['nama'] ?? '') ?>" required>
                         </div>
-                        <div class="mb-3">
-                            <label class="form-label">Email <span class="text-danger">*</span></label>
+                        <div class="col-12 col-sm-5">
+                            <label class="form-label small fw-semibold mb-1">NIM / NIP</label>
+                            <input type="text" name="nim_nip" class="form-control" placeholder="Opsional" value="<?= e($_POST['nim_nip'] ?? '') ?>">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold mb-1">Email <span class="text-danger">*</span></label>
                             <input type="email" name="email" class="form-control" placeholder="nama@kampus.ac.id" value="<?= e($_POST['email'] ?? '') ?>" required>
                         </div>
-                        <div class="mb-3">
-                            <label class="form-label">NIM / NIP (Opsional)</label>
-                            <input type="text" name="nim_nip" class="form-control" value="<?= e($_POST['nim_nip'] ?? '') ?>">
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label small fw-semibold mb-1">Password <span class="text-danger">*</span></label>
+                            <input type="password" name="password" class="form-control" placeholder="Min. 6 karakter" minlength="6" required>
                         </div>
-                        <div class="mb-3">
-                            <label class="form-label">Password <span class="text-danger">*</span></label>
-                            <input type="password" name="password" class="form-control" minlength="6" required>
-                            <div class="form-text">Minimal 6 karakter.</div>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label small fw-semibold mb-1">Konfirmasi <span class="text-danger">*</span></label>
+                            <input type="password" name="konfirmasi_password" class="form-control" placeholder="Ulangi password" required>
                         </div>
-                        <div class="mb-4">
-                            <label class="form-label">Konfirmasi Password <span class="text-danger">*</span></label>
-                            <input type="password" name="konfirmasi_password" class="form-control" required>
-                        </div>
-                        <button type="submit" class="btn btn-primary w-100">Daftar</button>
-                    </form>
-                    <p class="text-center mt-3 mb-0 small">Sudah punya akun? <a href="login.php">Login di sini</a></p>
-                </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 mt-3">Daftar</button>
+                </form>
+                <p class="text-center text-muted mt-3 mb-0 small">
+                    Sudah punya akun? <a href="login.php" class="fw-semibold text-decoration-none">Login di sini</a>
+                </p>
             </div>
         </div>
     </div>
 </div>
-</body>
-</html>
+<?php include __DIR__ . '/../includes/footer.php'; ?>
