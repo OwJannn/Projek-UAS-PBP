@@ -9,11 +9,8 @@ try {
     $pendingClaimCount = 0;
 }
 ?>
-<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
-    <div>
-        <span class="hero-kicker mb-2">Area Admin</span>
-        <h1 class="h3 fw-bold mb-0"><?= e($adminHeading ?? 'Panel Admin') ?></h1>
-    </div>
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+    <h1 class="h3 fw-bold mb-0"><?= e($adminHeading ?? 'Panel Admin') ?></h1>
     <nav class="admin-subnav" aria-label="Menu Admin">
         <a class="nav-link <?= $adminScript === 'index.php' ? 'active' : '' ?>"
            href="<?= e(base_url('admin/index.php')) ?>">
