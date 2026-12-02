@@ -51,40 +51,40 @@ include __DIR__ . '/_nav.php';
 <div class="row g-3 g-md-4 mb-4">
     <div class="col-6 col-lg-3">
         <div class="card stat-card-lavender h-100">
-            <div class="card-body p-4">
+            <div class="card-body p-3 p-md-4">
                 <div class="small text-muted fw-semibold mb-1">Klaim Pending</div>
-                <div class="display-6 fw-bold mb-1"><?= $stats['pending_claims'] ?></div>
-                <a href="<?= e(base_url('admin/verify_claims.php')) ?>" class="small fw-semibold text-decoration-none">
-                    Tinjau klaim &rarr;
+                <div class="fs-2 fw-bold mb-1"><?= $stats['pending_claims'] ?></div>
+                <a href="<?= e(base_url('admin/verify_claims.php')) ?>" class="small fw-semibold text-decoration-none text-nowrap d-inline-block">
+                    Tinjau &rarr;
                 </a>
             </div>
         </div>
     </div>
     <div class="col-6 col-lg-3">
         <div class="card stat-card-sky h-100">
-            <div class="card-body p-4">
+            <div class="card-body p-3 p-md-4">
                 <div class="small text-muted fw-semibold mb-1">Laporan Open</div>
-                <div class="display-6 fw-bold mb-1"><?= $stats['open_items'] ?></div>
-                <div class="small text-muted">Dari <?= $stats['total_items'] ?> total barang</div>
+                <div class="fs-2 fw-bold mb-1"><?= $stats['open_items'] ?></div>
+                <div class="small text-muted">dari <?= $stats['total_items'] ?> barang</div>
             </div>
         </div>
     </div>
     <div class="col-6 col-lg-3">
         <div class="card stat-card-mint h-100">
-            <div class="card-body p-4">
+            <div class="card-body p-3 p-md-4">
                 <div class="small text-muted fw-semibold mb-1">Dikembalikan</div>
-                <div class="display-6 fw-bold mb-1"><?= $stats['returned_items'] ?></div>
-                <div class="small text-muted">Barang selesai</div>
+                <div class="fs-2 fw-bold mb-1"><?= $stats['returned_items'] ?></div>
+                <div class="small text-muted">barang selesai</div>
             </div>
         </div>
     </div>
     <div class="col-6 col-lg-3">
         <div class="card stat-card-grey h-100">
-            <div class="card-body p-4">
-                <div class="small text-muted fw-semibold mb-1">Pengguna Terdaftar</div>
-                <div class="display-6 fw-bold mb-1"><?= $stats['total_users'] ?></div>
-                <a href="<?= e(base_url('admin/manage_users.php')) ?>" class="small fw-semibold text-decoration-none">
-                    Kelola akun &rarr;
+            <div class="card-body p-3 p-md-4">
+                <div class="small text-muted fw-semibold mb-1">Pengguna</div>
+                <div class="fs-2 fw-bold mb-1"><?= $stats['total_users'] ?></div>
+                <a href="<?= e(base_url('admin/manage_users.php')) ?>" class="small fw-semibold text-decoration-none text-nowrap d-inline-block">
+                    Kelola &rarr;
                 </a>
             </div>
         </div>
