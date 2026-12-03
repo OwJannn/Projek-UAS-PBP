@@ -108,6 +108,12 @@ $statuses = [
 ];
 [$statusLabel, $statusColor] = $statuses[$item['status']] ?? [$item['status'], 'secondary'];
 include __DIR__ . '/../includes/header.php';
+$isLoggedIn     = !empty($_SESSION['user_id']);
+$isOwnerOrAdmin = $isLoggedIn && (
+    ((int) $item['user_id'] === (int) $_SESSION['user_id'])
+    || (($_SESSION['role'] ?? '') === 'admin')
+);
+
 ?>
 
 <div class="row g-4">
@@ -132,6 +138,22 @@ include __DIR__ . '/../includes/header.php';
                     <?= e(date('d/m/Y', strtotime($item['created_at']))) ?>
                 </p>
                 <p class="mb-0"><?= nl2br(e($item['description'])) ?></p>
+                <?php if ($isOwnerOrAdmin): ?>
+                    <hr class="my-4 opacity-25">
+                    <div class="d-flex flex-wrap gap-2">
+                        <a href="<?= e(base_url('items/edit.php?id=' . (int) $item['id'])) ?>"
+                        class="btn btn-mist-soft btn-sm">
+                            Edit Barang
+                        </a>
+                        <form method="POST" action="<?= e(base_url('items/delete.php')) ?>"
+                            onsubmit="return confirm('Yakin ingin menghapus postingan barang ini?');"
+                            class="m-0">
+                            <?= csrfInput() ?>
+                            <input type="hidden" name="id" value="<?= (int) $item['id'] ?>">
+                            <button type="submit" class="btn btn-mist-rose btn-sm">Hapus</button>
+                        </form>
+                    </div>
+                <?php endif; ?>
             </div>
         </div>
         <a href="<?= e(base_url('items/index.php')) ?>" class="btn btn-link px-0 mt-2">
