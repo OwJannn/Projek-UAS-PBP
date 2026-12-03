@@ -27,8 +27,18 @@
     -webkit-font-smoothing: antialiased;
 }
 
-h1, h2, h3, h4, h5, h6,
-.h1, .h2, .h3, .h4, .h5, .h6 {
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.h1,
+.h2,
+.h3,
+.h4,
+.h5,
+.h6 {
     color: var(--mist-ink);
     letter-spacing: -0.02em;
 }
@@ -124,8 +134,8 @@ body.sidebar-open .serene-sidebar {
 }
 
 .serene-topbar {
-    margin: 0 -0.75rem;
-    padding: 0.5rem 0.75rem;
+    margin: 0;
+    padding: 0.55rem 0.95rem;
     border-radius: 1.25rem;
     background-color: transparent;
     box-shadow: none;
@@ -236,8 +246,8 @@ body.sidebar-open .serene-sidebar {
     box-shadow: var(--mist-shadow-hover);
 }
 
-.serene-bottom-nav > .bottom-nav-item,
-.serene-bottom-nav > .bottom-nav-slot {
+.serene-bottom-nav>.bottom-nav-item,
+.serene-bottom-nav>.bottom-nav-slot {
     flex: 1 1 0;
     min-width: 0;
 }
@@ -453,6 +463,11 @@ body.sidebar-open .serene-sidebar {
     padding: 0.65rem 0.95rem;
 }
 
+.form-select {
+    padding-right: 2.25rem;
+    text-overflow: ellipsis;
+}
+
 .form-control:focus,
 .form-select:focus {
     background-color: #FFFFFF;
@@ -499,7 +514,7 @@ body.sidebar-open .serene-sidebar {
     overflow-x: auto;
 }
 
-.card > .table-responsive {
+.card>.table-responsive {
     border-radius: 1.25rem;
 }
 
@@ -507,7 +522,7 @@ body.sidebar-open .serene-sidebar {
     margin-bottom: 0;
 }
 
-.table > :not(caption) > * > * {
+.table> :not(caption)>*>* {
     border-bottom-color: rgba(62, 67, 98, 0.06);
     padding: 0.9rem 1rem;
     background-color: transparent;
@@ -657,4 +672,3 @@ body.sidebar-open .serene-sidebar {
     background-color: #F8C6CF;
     color: #722130;
 }
-
