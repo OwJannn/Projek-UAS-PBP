@@ -78,7 +78,10 @@ include __DIR__ . '/../includes/header.php';
         </p>
     </div>
     <?php if ($isLoggedIn): ?>
-        <a href="<?= e(base_url('items/create.php')) ?>" class="btn btn-primary">+ Lapor Barang</a>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="<?= e(base_url('claims/matching.php')) ?>" class="btn btn-mist-soft">Pencocokan AI</a>
+            <a href="<?= e(base_url('items/create.php')) ?>" class="btn btn-primary">+ Lapor Barang</a>
+        </div>
     <?php endif; ?>
 </div>
 

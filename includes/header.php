@@ -34,32 +34,17 @@ $pageTitle = $pageTitle ?? 'Lost & Found Kampus';
 
                 <?php if (!empty($_SESSION['user_id'])): ?>
                     <?php
-                    $topUserName   = $_SESSION['nama'] ?? $_SESSION['user_name'] ?? 'Pengguna';
-                    $topIsAdmin    = (($_SESSION['role'] ?? '') === 'admin');
-                    $topHasProfile = file_exists(__DIR__ . '/../auth/profile.php');
-                    $topInitial    = function_exists('mb_substr')
+                    $topUserName = $_SESSION['nama'] ?? $_SESSION['user_name'] ?? 'Pengguna';
+                    $topInitial  = function_exists('mb_substr')
                         ? mb_strtoupper(mb_substr($topUserName, 0, 1))
                         : strtoupper(substr($topUserName, 0, 1));
                     ?>
-                    <div class="dropdown">
-                        <button type="button"
-                                class="btn btn-mist-glass btn-sm dropdown-toggle shadow-sm d-inline-flex align-items-center gap-2"
-                                data-bs-toggle="dropdown" aria-expanded="false">
-                            <span class="user-avatar-dot" aria-hidden="true"><?= e($topInitial) ?></span>
-                            <span class="text-truncate" style="max-width: 130px;"><?= e($topUserName) ?></span>
-                        </button>
-                        <ul class="dropdown-menu dropdown-menu-end border-0 serene-dropdown mt-2">
-                            <?php if ($topIsAdmin): ?>
-                                <li><a class="dropdown-item" href="<?= e(base_url('admin/index.php')) ?>">Panel Admin</a></li>
-                            <?php endif; ?>
-                            <li><a class="dropdown-item" href="<?= e(base_url('claims/my_claims.php')) ?>">Klaim Saya</a></li>
-                            <?php if ($topHasProfile): ?>
-                                <li><a class="dropdown-item" href="<?= e(base_url('auth/profile.php')) ?>">Profil</a></li>
-                            <?php endif; ?>
-                            <li><hr class="dropdown-divider my-1"></li>
-                            <li><a class="dropdown-item text-danger" href="<?= e(base_url('auth/logout.php')) ?>">Logout</a></li>
-                        </ul>
-                    </div>
+                    <a href="<?= e(base_url('auth/profile.php')) ?>"
+                       class="btn btn-mist-glass btn-sm shadow-sm d-inline-flex align-items-center gap-2"
+                       title="Halaman Akun">
+                        <span class="user-avatar-dot" aria-hidden="true"><?= e($topInitial) ?></span>
+                        <span class="text-truncate" style="max-width: 130px;"><?= e($topUserName) ?></span>
+                    </a>
                 <?php else: ?>
                     <a href="<?= e(base_url('auth/login.php')) ?>" class="btn btn-mist-glass btn-sm shadow-sm">Masuk</a>
                 <?php endif; ?>

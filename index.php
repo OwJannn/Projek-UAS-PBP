@@ -41,6 +41,9 @@ include __DIR__ . '/includes/header.php';
                     <a href="<?= e(base_url('items/create.php')) ?>" class="btn btn-mist-glass">
                         + Lapor Barang
                     </a>
+                    <a href="<?= e(base_url('claims/matching.php')) ?>" class="btn btn-mist-glass">
+                        Pencocokan AI
+                    </a>
                 <?php else: ?>
                     <a href="<?= e(base_url('auth/register.php')) ?>" class="btn btn-mist-glass">
                         Daftar Akun

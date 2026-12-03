@@ -105,102 +105,120 @@ $initial = function_exists('mb_substr')
     ? mb_strtoupper(mb_substr($user['nama'], 0, 1))
     : strtoupper(substr($user['nama'], 0, 1));
 
-$pageTitle = 'Profil Saya';
+$pageTitle = 'Akun';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="py-3">
-    <div class="mb-4">
-        <h2 class="h4 mb-1">Profil Pengguna</h2>
-        <p class="text-muted small mb-0">Kelola informasi akun dan keamanan kata sandi Anda.</p>
-    </div>
+<div class="mb-4">
+    <h1 class="h3 fw-bold mb-1">Akun</h1>
+    <p class="text-muted small mb-0">Kelola profil, pantau klaim barang, dan keamanan kata sandi Anda.</p>
+</div>
 
-    <div class="row g-4">
-        <!-- Kartu Ringkasan Akun -->
-        <div class="col-lg-4">
-            <div class="soft-panel p-4 text-center h-100">
-                <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center mb-3 fw-bold" style="width: 72px; height: 72px; font-size: 28px;">
+<div class="row g-4">
+    <!-- Kartu Ringkasan Akun + Navigasi Klaim Saya & Logout -->
+    <div class="col-12 col-lg-4">
+        <div class="card h-100">
+            <div class="card-body p-4 d-flex flex-column text-center">
+                <div class="mx-auto d-inline-flex align-items-center justify-content-center rounded-circle fw-bold mb-3"
+                     style="width: 72px; height: 72px; font-size: 26px; background: linear-gradient(135deg, var(--mist-sky), var(--mist-lavender)); color: var(--mist-ink);">
                     <?= e($initial) ?>
                 </div>
-                <h5 class="mb-1"><?= e($user['nama']) ?></h5>
+                <h2 class="h5 fw-bold mb-1"><?= e($user['nama']) ?></h2>
                 <p class="text-muted small mb-2"><?= e($user['email']) ?></p>
-                <span class="badge <?= $user['role'] === 'admin' ? 'bg-warning text-dark' : 'bg-secondary' ?> mb-3">
-                    <?= strtoupper(e($user['role'])) ?>
-                </span>
+                <div class="mb-4">
+                    <span class="badge <?= $user['role'] === 'admin' ? 'bg-warning' : 'bg-secondary' ?>">
+                        <?= e(ucfirst($user['role'])) ?>
+                    </span>
+                </div>
 
-                <hr>
-                <div class="text-start small d-flex flex-column gap-2">
-                    <div class="d-flex justify-content-between">
+                <div class="soft-panel p-3 text-start small d-flex flex-column gap-2 mb-4">
+                    <div class="d-flex justify-content-between gap-2">
                         <span class="text-muted">NIM / NIP</span>
                         <strong><?= e($user['nim_nip'] ?? '-') ?></strong>
                     </div>
-                    <div class="d-flex justify-content-between">
+                    <div class="d-flex justify-content-between gap-2">
                         <span class="text-muted">Laporan Barang</span>
                         <strong><?= $totalItems ?> item</strong>
                     </div>
-                    <div class="d-flex justify-content-between">
+                    <div class="d-flex justify-content-between gap-2">
                         <span class="text-muted">Pengajuan Klaim</span>
                         <strong><?= $totalClaims ?> klaim</strong>
                     </div>
-                    <div class="d-flex justify-content-between">
-                        <span class="text-muted">Bergabung Sejak</span>
-                        <strong><?= !empty($user['created_at']) ? date('d M Y', strtotime($user['created_at'])) : '-' ?></strong>
+                    <div class="d-flex justify-content-between gap-2">
+                        <span class="text-muted">Bergabung</span>
+                        <strong><?= !empty($user['created_at']) ? e(date('d M Y', strtotime($user['created_at']))) : '-' ?></strong>
                     </div>
+                </div>
+
+                <div class="d-grid gap-2 mt-auto">
+                    <a href="<?= e(base_url('claims/my_claims.php')) ?>" class="btn btn-mist-soft">
+                        Klaim Saya
+                        <?php if ($totalClaims > 0): ?>
+                            <span class="badge bg-primary ms-1"><?= $totalClaims ?></span>
+                        <?php endif; ?>
+                    </a>
+                    <a href="<?= e(base_url('auth/logout.php')) ?>" class="btn btn-mist-rose">
+                        Logout
+                    </a>
                 </div>
             </div>
         </div>
+    </div>
 
-        <!-- Form Edit Profil & Ganti Password -->
-        <div class="col-lg-8 d-flex flex-column gap-4">
-            <!-- Form 1: Edit Biodata -->
-            <div class="soft-panel p-4">
-                <h5 class="h6 fw-bold mb-3">Informasi Dasar</h5>
+    <!-- Form Edit Profil & Ganti Password -->
+    <div class="col-12 col-lg-8 d-flex flex-column gap-4">
+        <!-- Form 1: Edit Biodata -->
+        <div class="card">
+            <div class="card-body p-4">
+                <h2 class="h6 fw-bold mb-3">Informasi Dasar</h2>
                 <form method="POST" action="">
                     <?= csrfInput() ?>
                     <input type="hidden" name="form_type" value="update_profile">
 
-                    <div class="mb-3">
-                        <label class="form-label small text-muted">NIM / NIP (Tidak dapat diubah)</label>
-                        <input type="text" class="form-control" value="<?= e($user['nim_nip'] ?? '') ?>" disabled>
+                    <div class="row g-3">
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label small fw-semibold mb-1">NIM / NIP</label>
+                            <input type="text" class="form-control" value="<?= e($user['nim_nip'] ?? '-') ?>" disabled>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label for="nama" class="form-label small fw-semibold mb-1">Nama Lengkap</label>
+                            <input type="text" class="form-control" id="nama" name="nama" value="<?= e($user['nama']) ?>" required>
+                        </div>
+                        <div class="col-12">
+                            <label for="email" class="form-label small fw-semibold mb-1">Alamat Email</label>
+                            <input type="email" class="form-control" id="email" name="email" value="<?= e($user['email']) ?>" required>
+                        </div>
                     </div>
 
-                    <div class="mb-3">
-                        <label for="nama" class="form-label">Nama Lengkap</label>
-                        <input type="text" class="form-control" id="nama" name="nama" value="<?= e($user['nama']) ?>" required>
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="email" class="form-label">Alamat Email</label>
-                        <input type="email" class="form-control" id="email" name="email" value="<?= e($user['email']) ?>" required>
-                    </div>
-
-                    <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+                    <button type="submit" class="btn btn-primary btn-sm mt-3">Simpan Perubahan</button>
                 </form>
             </div>
+        </div>
 
-            <!-- Form 2: Ganti Password -->
-            <div class="soft-panel p-4">
-                <h5 class="h6 fw-bold mb-3">Ubah Kata Sandi</h5>
+        <!-- Form 2: Ganti Password -->
+        <div class="card">
+            <div class="card-body p-4">
+                <h2 class="h6 fw-bold mb-3">Ubah Kata Sandi</h2>
                 <form method="POST" action="">
                     <?= csrfInput() ?>
                     <input type="hidden" name="form_type" value="change_password">
 
-                    <div class="mb-3">
-                        <label for="old_password" class="form-label">Password Lama</label>
-                        <input type="password" class="form-control" id="old_password" name="old_password" required>
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label for="old_password" class="form-label small fw-semibold mb-1">Password Lama</label>
+                            <input type="password" class="form-control" id="old_password" name="old_password" required>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label for="new_password" class="form-label small fw-semibold mb-1">Password Baru (Min. 6 karakter)</label>
+                            <input type="password" class="form-control" id="new_password" name="new_password" minlength="6" required>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label for="confirm_password" class="form-label small fw-semibold mb-1">Konfirmasi Password Baru</label>
+                            <input type="password" class="form-control" id="confirm_password" name="confirm_password" minlength="6" required>
+                        </div>
                     </div>
 
-                    <div class="mb-3">
-                        <label for="new_password" class="form-label">Password Baru (Minimal 6 karakter)</label>
-                        <input type="password" class="form-control" id="new_password" name="new_password" minlength="6" required>
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="confirm_password" class="form-label">Konfirmasi Password Baru</label>
-                        <input type="password" class="form-control" id="confirm_password" name="confirm_password" minlength="6" required>
-                    </div>
-
-                    <button type="submit" class="btn btn-outline-danger">Perbarui Password</button>
+                    <button type="submit" class="btn btn-mist-soft btn-sm mt-3">Perbarui Password</button>
                 </form>
             </div>
         </div>
