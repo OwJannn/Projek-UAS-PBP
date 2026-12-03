@@ -27,5 +27,9 @@ try {
            href="<?= e(base_url('admin/manage_users.php')) ?>">
             Kelola Pengguna
         </a>
+        <a class="nav-link <?= $adminScript === 'logs.php' ? 'active' : '' ?>"
+           href="<?= e(base_url('admin/logs.php')) ?>">
+            Log Klaim
+        </a>
     </nav>
 </div>

@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         $pdo->beginTransaction();
 
-        $stmt = $pdo->prepare("SELECT id, item_id, status FROM claims WHERE id = ? FOR UPDATE");
+        $stmt = $pdo->prepare("SELECT id, item_id, user_id, status FROM claims WHERE id = ? FOR UPDATE");
         $stmt->execute([$claimId]);
         $claim = $stmt->fetch();
 
@@ -49,6 +49,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $pdo->prepare("UPDATE items SET status = 'returned' WHERE id = ?");
             $stmt->execute([$claim['item_id']]);
 
+            catatLogKlaim($pdo, (int) $claim['user_id'], (int) $claim['item_id'], 'berhasil');
+
             set_flash('success', 'Klaim disetujui. Status barang sekarang menjadi Dikembalikan.');
         } else {
             $stmt = $pdo->prepare(
@@ -60,6 +62,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 "UPDATE items SET status = 'open' WHERE id = ? AND status = 'claim_pending'"
             );
             $stmt->execute([$claim['item_id']]);
+
+            catatLogKlaim($pdo, (int) $claim['user_id'], (int) $claim['item_id'], 'gagal');
 
             set_flash('info', 'Klaim ditolak. Barang dibuka kembali untuk klaim lain.');
         }
