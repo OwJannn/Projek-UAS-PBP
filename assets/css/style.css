@@ -92,10 +92,28 @@ body.sidebar-open .serene-sidebar {
     background-color: var(--mist-sky);
 }
 
-.serene-topbar {
-    padding: 0;
+.serene-topbar-wrap {
+    position: sticky;
+    top: 0;
+    z-index: 1015;
+    padding-bottom: 0.5rem;
     background: transparent;
+}
+
+.serene-topbar {
+    margin: 0 -0.75rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 1.25rem;
+    background-color: transparent;
     box-shadow: none;
+    transition: background-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.serene-topbar-wrap.is-scrolled .serene-topbar {
+    background-color: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: var(--mist-shadow);
 }
 
 .topbar-brand {

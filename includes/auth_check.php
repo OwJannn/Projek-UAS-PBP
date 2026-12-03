@@ -6,8 +6,8 @@ if (session_status() === PHP_SESSION_NONE) {
 // Panggil di halaman yang mewajibkan user login
 function wajibLogin(): void {
     if (!isset($_SESSION['user_id'])) {
-        // Sesuaikan '/KelompokForum/' jika nama folder di htdocs berbeda
-        header("Location: /Projek-UAS-PBP/auth/login.php");
+        $loginUrl = function_exists('base_url') ? base_url('auth/login.php') : '/auth/login.php';
+        header("Location: " . $loginUrl);
         exit;
     }
 }

@@ -26,6 +26,15 @@
                     setSidebarOpen(false);
                 });
             }
+
+            var topbarWrap = document.querySelector('.serene-topbar-wrap');
+            if (topbarWrap) {
+                function updateTopbarScroll() {
+                    topbarWrap.classList.toggle('is-scrolled', window.scrollY > 12);
+                }
+                updateTopbarScroll();
+                window.addEventListener('scroll', updateTopbarScroll, { passive: true });
+            }
         })();
     </script>
 </body>
