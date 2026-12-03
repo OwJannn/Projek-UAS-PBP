@@ -12,7 +12,8 @@ $isHome   = (substr($currentPath, -10) === '/index.php'
              && strpos($currentPath, '/claims/') === false);
 $isItems  = (strpos($currentPath, '/items/index.php') !== false || strpos($currentPath, '/items/detail.php') !== false);
 $isCreate = (strpos($currentPath, '/items/create.php') !== false);
-$isClaims = (strpos($currentPath, '/claims/') !== false);
+$isClaims = (strpos($currentPath, '/claims/my_claims.php') !== false);
+$isMatching = (strpos($currentPath, '/claims/matching.php') !== false);
 $isAdminPage = (strpos($currentPath, '/admin/') !== false);
 $isLogin  = (strpos($currentPath, '/auth/login.php') !== false);
 $isRegister = (strpos($currentPath, '/auth/register.php') !== false);
@@ -44,6 +45,10 @@ $isRegister = (strpos($currentPath, '/auth/register.php') !== false);
             <a class="sidebar-link <?= $isClaims ? 'active' : '' ?>" href="<?= e(base_url('claims/my_claims.php')) ?>">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
                 <span>Klaim Saya</span>
+            </a>
+            <a class="sidebar-link <?= $isMatching ? 'active' : '' ?>" href="<?= e(base_url('claims/matching.php')) ?>">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/><path d="M11 8v6M8 11h6"/></svg>
+                <span>Pencocokan AI</span>
             </a>
         <?php endif; ?>
         <?php if ($isAdmin): ?>
@@ -119,6 +124,7 @@ $isRegister = (strpos($currentPath, '/auth/register.php') !== false);
                 <?php if ($isAdmin): ?>
                     <li><a class="dropdown-item" href="<?= e(base_url('claims/my_claims.php')) ?>">Klaim Saya</a></li>
                 <?php endif; ?>
+                <li><a class="dropdown-item" href="<?= e(base_url('claims/matching.php')) ?>">Pencocokan AI</a></li>
                 <?php if ($hasProfile): ?>
                     <li><a class="dropdown-item" href="<?= e(base_url('auth/profile.php')) ?>">Profil</a></li>
                 <?php endif; ?>
