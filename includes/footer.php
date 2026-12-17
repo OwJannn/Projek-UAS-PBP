@@ -1,7 +1,10 @@
         </main>
         <footer class="serene-footer py-4 mt-auto">
             <div class="container-xl text-center small text-muted d-flex flex-wrap justify-content-center align-items-center gap-3">
-                <span>Lost &amp; Found Kampus</span>
+                <span class="d-inline-flex align-items-center gap-1">
+                    <img src="<?= e(base_url('assets/logo.png')) ?>" alt="" width="18" height="18" aria-hidden="true" style="object-fit: contain;">
+                    <span>Lost &amp; Found Kampus</span>
+                </span>
                 <?php if (!empty($_SESSION['user_id'])): ?>
                     <span>&middot;</span>
                     <a href="<?= e(base_url('support/index.php')) ?>" class="text-decoration-none fw-semibold">Pusat Bantuan &amp; CS</a>
