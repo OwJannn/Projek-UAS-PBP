@@ -1,13 +1,13 @@
 <?php
 require_once __DIR__ . '/../includes/init.php';
 require_once __DIR__ . '/../includes/upload_helper.php';
+require_once __DIR__ . '/../includes/location_helper.php';
 wajibLogin();
  
 $pageTitle = 'Lapor Barang';
  
-// Ambil data master kategori & lokasi dari seed.sql
+// Ambil data master kategori dari database
 $categories = $pdo->query("SELECT id, name FROM categories ORDER BY name ASC")->fetchAll();
-$locations  = $pdo->query("SELECT id, name FROM locations ORDER BY name ASC")->fetchAll();
  
 $errors = [];
 
@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $title        = trim($_POST['title'] ?? '');
     $type         = $_POST['type'] ?? '';
     $categoryId   = filter_input(INPUT_POST, 'category_id', FILTER_VALIDATE_INT);
-    $locationId   = filter_input(INPUT_POST, 'location_id', FILTER_VALIDATE_INT);
+    $locationName = normalizeLocationName((string) ($_POST['location_name'] ?? ''));
     $description  = trim($_POST['description'] ?? '');
     $secretDetail = trim($_POST['secret_detail'] ?? '');
     $questions    = is_array($_POST['questions'] ?? null) ? $_POST['questions'] : [];
@@ -46,9 +46,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$categoryId) {
         $errors[] = "Kategori wajib dipilih.";
     }
-    if (!$locationId) {
-        $errors[] = "Lokasi wajib dipilih.";
+    if ($locationName === '' || mb_strlen($locationName) > 100) {
+        $errors[] = "Lokasi wajib diisi (maksimal 100 karakter).";
     }
+    [$latitude, $longitude] = parseMapCoordinates($_POST['latitude'] ?? '', $_POST['longitude'] ?? '', $errors);
     if ($description === '') {
         $errors[] = "Deskripsi barang wajib diisi.";
     }
@@ -65,9 +66,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
  
-    // Pastikan ID kategori & lokasi benar-benar ada di database
+    // Pastikan ID kategori benar-benar ada di database
     $categoryName = '';
-    $locationName = '';
     if (empty($errors)) {
         $cekCat = $pdo->prepare("SELECT id, name FROM categories WHERE id = ?");
         $cekCat->execute([$categoryId]);
@@ -76,15 +76,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = "Kategori tidak ditemukan.";
         } else {
             $categoryName = (string) $catRow['name'];
-        }
- 
-        $cekLoc = $pdo->prepare("SELECT id, name FROM locations WHERE id = ?");
-        $cekLoc->execute([$locationId]);
-        $locRow = $cekLoc->fetch();
-        if (!$locRow) {
-            $errors[] = "Lokasi tidak ditemukan.";
-        } else {
-            $locationName = (string) $locRow['name'];
         }
     }
 
@@ -106,15 +97,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         try {
             $pdo->beginTransaction();
+            $locationId = resolveLocationId($pdo, $locationName);
+
             $stmt = $pdo->prepare(
                 "INSERT INTO items
-                (user_id, category_id, location_id, type, title, description, secret_detail, photo, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open')"
+                (user_id, category_id, location_id, latitude, longitude, type, title, description, secret_detail, photo, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open')"
             );
             $stmt->execute([
                 $_SESSION['user_id'],
                 $categoryId,
                 $locationId,
+                $latitude,
+                $longitude,
                 $type,
                 $title,
                 $description,
@@ -214,18 +209,18 @@ include __DIR__ . '/../includes/header.php';
                             </select>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label">Lokasi Kampus <span class="text-danger">*</span></label>
-                            <select name="location_id" class="form-select" required>
-                                <option value="">-- Pilih Lokasi --</option>
-                                <?php foreach ($locations as $loc): ?>
-                                    <option value="<?= (int)$loc['id'] ?>"
-                                        <?= (string)($_POST['location_id'] ?? '') === (string)$loc['id'] ? 'selected' : '' ?>>
-                                        <?= e($loc['name']) ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
+                            <label class="form-label">Lokasi Kejadian <span class="text-danger">*</span></label>
+                            <input type="text" name="location_name" class="form-control" maxlength="100"
+                                   placeholder="Contoh: Perpustakaan Lt. 2 / Parkiran Gedung A"
+                                   value="<?= e($_POST['location_name'] ?? '') ?>" required>
                         </div>
                     </div>
+
+                    <?php
+                    $mapLat = $_POST['latitude'] ?? '';
+                    $mapLng = $_POST['longitude'] ?? '';
+                    include __DIR__ . '/../includes/components/location_map_picker.php';
+                    ?>
  
                     <div class="mb-3">
                         <label class="form-label">Deskripsi Publik <span class="text-danger">*</span></label>

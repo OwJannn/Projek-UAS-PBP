@@ -3,21 +3,21 @@ require_once __DIR__ . '/../includes/init.php';
 
 $pageTitle  = 'Daftar Barang';
 $categories = $pdo->query('SELECT id, name FROM categories ORDER BY name ASC')->fetchAll();
-$locations  = $pdo->query('SELECT id, name FROM locations ORDER BY name ASC')->fetchAll();
 
 // Ambil parameter pencarian & filter dari query string (GET)
-$keyword    = trim($_GET['q'] ?? '');
-$type       = $_GET['type'] ?? '';
-$categoryId = filter_input(INPUT_GET, 'category_id', FILTER_VALIDATE_INT);
-$locationId = filter_input(INPUT_GET, 'location_id', FILTER_VALIDATE_INT);
-$status     = $_GET['status'] ?? '';
+$keyword        = trim($_GET['q'] ?? '');
+$type           = $_GET['type'] ?? '';
+$categoryId     = filter_input(INPUT_GET, 'category_id', FILTER_VALIDATE_INT);
+$locationFilter = trim($_GET['location'] ?? '');
+$status         = $_GET['status'] ?? '';
 
 $where  = [];
 $params = [];
 
 if ($keyword !== '') {
-    $where[]  = '(i.title LIKE ? OR i.description LIKE ?)';
+    $where[]  = '(i.title LIKE ? OR i.description LIKE ? OR l.name LIKE ?)';
     $like     = '%' . $keyword . '%';
+    $params[] = $like;
     $params[] = $like;
     $params[] = $like;
 }
@@ -29,9 +29,9 @@ if ($categoryId) {
     $where[]  = 'i.category_id = ?';
     $params[] = $categoryId;
 }
-if ($locationId) {
-    $where[]  = 'i.location_id = ?';
-    $params[] = $locationId;
+if ($locationFilter !== '') {
+    $where[]  = 'l.name LIKE ?';
+    $params[] = '%' . $locationFilter . '%';
 }
 $allowedStatus = ['open', 'claim_pending', 'returned', 'closed'];
 if (in_array($status, $allowedStatus, true)) {
@@ -41,6 +41,7 @@ if (in_array($status, $allowedStatus, true)) {
 
 // Sengaja TIDAK memilih kolom secret_detail agar rahasia tidak bocor ke publik
 $sql = 'SELECT i.id, i.user_id, i.type, i.title, i.description, i.photo, i.status, i.created_at,
+               i.latitude, i.longitude,
                c.name AS category_name, l.name AS location_name, u.nama AS reporter_name
         FROM items i
         JOIN categories c ON i.category_id = c.id
@@ -63,7 +64,7 @@ $itemStatuses = [
     'closed'        => ['Ditutup', 'secondary'],
 ];
 
-$hasActiveFilter = ($keyword !== '' || $type !== '' || $categoryId || $locationId || $status !== '');
+$hasActiveFilter = ($keyword !== '' || $type !== '' || $categoryId || $locationFilter !== '' || $status !== '');
 $isLoggedIn      = !empty($_SESSION['user_id']);
 $isAdmin         = ($isLoggedIn && (($_SESSION['role'] ?? '') === 'admin'));
 
@@ -112,14 +113,9 @@ include __DIR__ . '/../includes/header.php';
                 </select>
             </div>
             <div class="col-6 col-md-3 col-lg-2">
-                <select name="location_id" class="form-select">
-                    <option value="">Semua Lokasi</option>
-                    <?php foreach ($locations as $loc): ?>
-                        <option value="<?= (int) $loc['id'] ?>" <?= (int) $locationId === (int) $loc['id'] ? 'selected' : '' ?>>
-                            <?= e($loc['name']) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
+                <input type="text" name="location" class="form-control"
+                       placeholder="Filter lokasi..."
+                       value="<?= e($locationFilter) ?>">
             </div>
             <div class="col-6 col-md-3 col-lg-2">
                 <select name="status" class="form-select">
@@ -172,6 +168,9 @@ include __DIR__ . '/../includes/header.php';
                                 <?= $item['type'] === 'lost' ? 'Hilang' : 'Ditemukan' ?>
                             </span>
                             <span class="badge bg-<?= e($statusColor) ?>"><?= e($statusLabel) ?></span>
+                            <?php if ($item['latitude'] !== null && $item['longitude'] !== null): ?>
+                                <span class="badge bg-secondary">Peta</span>
+                            <?php endif; ?>
                         </div>
 
                         <h2 class="h5 fw-bold card-title mb-2 text-break"><?= e($item['title']) ?></h2>
