@@ -12,7 +12,7 @@ $isHome      = (substr($currentPath, -10) === '/index.php'
 $isItems     = (strpos($currentPath, '/items/index.php') !== false || strpos($currentPath, '/items/detail.php') !== false || strpos($currentPath, '/claims/matching.php') !== false);
 $isCreate    = (strpos($currentPath, '/items/create.php') !== false);
 $isAccount   = (strpos($currentPath, '/auth/profile.php') !== false);
-$isMyClaims  = (strpos($currentPath, '/claims/my_claims.php') !== false || strpos($currentPath, '/claims/chat.php') !== false);
+$isMyClaims  = (strpos($currentPath, '/claims/my_claims.php') !== false || strpos($currentPath, '/claims/pesan.php') !== false);
 $isAdminPage = (strpos($currentPath, '/admin/') !== false);
 $isLogin     = (strpos($currentPath, '/auth/login.php') !== false);
 $isRegister  = (strpos($currentPath, '/auth/register.php') !== false);

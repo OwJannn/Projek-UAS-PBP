@@ -58,7 +58,7 @@ include __DIR__ . '/../includes/header.php';
                         </div>
                         <div class="d-flex flex-wrap gap-2">
                             <?php if ($claim['claim_status'] === 'approved'): ?>
-                                <a href="<?= e(base_url('claims/chat.php?claim_id=' . (int) $claim['id'])) ?>" class="btn btn-primary btn-sm">
+                                <a href="<?= e(base_url('claims/pesan.php?claim_id=' . (int) $claim['id'])) ?>" class="btn btn-primary btn-sm">
                                     Chat Serah Terima
                                     <?php if ((int) ($claim['unread_count'] ?? 0) > 0): ?>
                                         <span class="badge bg-danger ms-1"><?= (int) $claim['unread_count'] ?></span>

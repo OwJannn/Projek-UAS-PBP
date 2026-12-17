@@ -272,7 +272,7 @@ include __DIR__ . '/_nav.php';
                                 <?php endif; ?>
                             </div>
                             <?php if ($claim['claim_status'] === 'approved'): ?>
-                                <a href="<?= e(base_url('claims/chat.php?claim_id=' . $cid)) ?>" class="btn btn-mist-soft btn-sm">
+                                <a href="<?= e(base_url('claims/pesan.php?claim_id=' . $cid)) ?>" class="btn btn-mist-soft btn-sm">
                                     Buka Chat Serah Terima
                                 </a>
                             <?php endif; ?>

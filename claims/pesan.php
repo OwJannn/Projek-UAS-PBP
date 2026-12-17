@@ -267,7 +267,7 @@ include __DIR__ . '/../includes/header.php';
     var sendBtn   = document.getElementById('chatSendBtn');
     var errAlert  = document.getElementById('chatErrorAlert');
     var claimId   = <?= (int) $claimId ?>;
-    var apiUrl    = <?= json_encode(base_url('claims/chat_api.php')) ?>;
+    var apiUrl    = <?= json_encode(base_url('claims/pesan_api.php')) ?>;
     var lastMsgId = <?= !empty($initialMessages) ? (int) end($initialMessages)['id'] : 0 ?>;
     var isSending = false;
 

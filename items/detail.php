@@ -199,7 +199,7 @@ if ($isLoggedIn) {
                     <div class="alert alert-success mb-0">
                         <div class="fw-semibold mb-1">Klaim telah disetujui</div>
                         <p class="small mb-3">Silakan gunakan ruang chat untuk koordinasi waktu dan lokasi serah terima barang.</p>
-                        <a href="<?= e(base_url('claims/chat.php?claim_id=' . (int) $approvedClaim['id'])) ?>" class="btn btn-primary btn-sm w-100">
+                        <a href="<?= e(base_url('claims/pesan.php?claim_id=' . (int) $approvedClaim['id'])) ?>" class="btn btn-primary btn-sm w-100">
                             Buka Chat Serah Terima
                         </a>
                     </div>
