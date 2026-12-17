@@ -85,6 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Lokasi wajib diisi (maksimal 100 karakter).';
     }
     [$latitude, $longitude] = parseMapCoordinates($_POST['latitude'] ?? '', $_POST['longitude'] ?? '', $errors);
+    $incidentDate = parseIncidentDateTime($_POST['incident_date'] ?? '', $errors);
     if ($description === '') {
         $errors[] = 'Deskripsi publik wajib diisi.';
     }
@@ -133,7 +134,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $upd = $pdo->prepare(
                 'UPDATE items
                  SET category_id = ?, location_id = ?, latitude = ?, longitude = ?, type = ?, title = ?,
-                     description = ?, secret_detail = ?, photo = ?, status = ?
+                     description = ?, incident_date = ?, secret_detail = ?, photo = ?, status = ?
                  WHERE id = ?'
             );
             $upd->execute([
@@ -144,6 +145,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $type,
                 $title,
                 $description,
+                $incidentDate,
                 $secretDetail !== '' ? $secretDetail : null,
                 $newPhoto,
                 $status,
@@ -265,6 +267,24 @@ include __DIR__ . '/../includes/header.php';
                     include __DIR__ . '/../includes/components/location_map_picker.php';
                     ?>
 
+                    <?php
+                    $defaultIncidentVal = '';
+                    if (isset($_POST['incident_date'])) {
+                        $defaultIncidentVal = (string) $_POST['incident_date'];
+                    } elseif (!empty($item['incident_date'])) {
+                        $tsInc = strtotime((string) $item['incident_date']);
+                        if ($tsInc !== false) {
+                            $defaultIncidentVal = date('Y-m-d\TH:i', $tsInc);
+                        }
+                    }
+                    ?>
+                    <div class="mb-3">
+                        <label for="inputIncidentDate" class="form-label">Tanggal &amp; Waktu Kejadian (Opsional)</label>
+                        <input type="datetime-local" id="inputIncidentDate" name="incident_date" class="form-control"
+                               value="<?= e($defaultIncidentVal) ?>">
+                        <div class="form-text">Perkiraan kapan barang hilang atau ditemukan.</div>
+                    </div>
+
                     <div class="mb-3">
                         <label class="form-label">Deskripsi Publik <span class="text-danger">*</span></label>
                         <textarea name="description" rows="3" class="form-control" required><?= e($_POST['description'] ?? $item['description']) ?></textarea>
@@ -290,21 +310,11 @@ include __DIR__ . '/../includes/header.php';
                         <?php endfor; ?>
                     </div>
 
-                    <div class="mb-4">
-                        <label class="form-label">Foto Barang (Opsional, JPG/PNG/WEBP maks 2MB)</label>
-                        <?php if (!empty($item['photo'])): ?>
-                            <div class="mb-2">
-                                <img src="<?= e(base_url('uploads/' . $item['photo'])) ?>"
-                                     alt="Foto saat ini" class="rounded" style="max-height: 140px; object-fit: cover;">
-                            </div>
-                            <div class="form-check mb-2">
-                                <input class="form-check-input" type="checkbox" value="1" id="removePhoto" name="remove_photo"
-                                       <?= !empty($_POST['remove_photo']) ? 'checked' : '' ?>>
-                                <label class="form-check-label small" for="removePhoto">Hapus foto saat ini</label>
-                            </div>
-                        <?php endif; ?>
-                        <input type="file" name="photo" class="form-control" accept="image/jpeg,image/png,image/webp">
-                    </div>
+                    <?php
+                    $existingPhoto = $item['photo'] ?? null;
+                    $photoLabel    = 'Ganti Foto Barang (Opsional, JPG/PNG/WEBP maks 2MB)';
+                    include __DIR__ . '/../includes/components/photo_upload_preview.php';
+                    ?>
 
                     <div class="d-flex flex-wrap gap-2">
                         <button type="submit" class="btn btn-primary">Simpan Perubahan</button>

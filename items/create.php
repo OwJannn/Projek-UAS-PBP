@@ -50,6 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = "Lokasi wajib diisi (maksimal 100 karakter).";
     }
     [$latitude, $longitude] = parseMapCoordinates($_POST['latitude'] ?? '', $_POST['longitude'] ?? '', $errors);
+    $incidentDate = parseIncidentDateTime($_POST['incident_date'] ?? '', $errors);
     if ($description === '') {
         $errors[] = "Deskripsi barang wajib diisi.";
     }
@@ -101,8 +102,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $stmt = $pdo->prepare(
                 "INSERT INTO items
-                (user_id, category_id, location_id, latitude, longitude, type, title, description, secret_detail, photo, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open')"
+                (user_id, category_id, location_id, latitude, longitude, type, title, description, incident_date, secret_detail, photo, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open')"
             );
             $stmt->execute([
                 $_SESSION['user_id'],
@@ -113,6 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $type,
                 $title,
                 $description,
+                $incidentDate,
                 $secretDetail !== '' ? $secretDetail : null,
                 $photoFilename,
             ]);
@@ -223,6 +225,13 @@ include __DIR__ . '/../includes/header.php';
                     ?>
  
                     <div class="mb-3">
+                        <label for="inputIncidentDate" class="form-label">Tanggal &amp; Waktu Kejadian (Opsional)</label>
+                        <input type="datetime-local" id="inputIncidentDate" name="incident_date" class="form-control"
+                               value="<?= e($_POST['incident_date'] ?? date('Y-m-d\TH:i')) ?>">
+                        <div class="form-text">Perkiraan kapan barang hilang atau ditemukan.</div>
+                    </div>
+
+                    <div class="mb-3">
                         <label class="form-label">Deskripsi Publik <span class="text-danger">*</span></label>
                         <textarea name="description" rows="3" class="form-control"
                                   placeholder="Jelaskan ciri umum dan waktu/tempat kejadian..." required><?= e($_POST['description'] ?? '') ?></textarea>
@@ -252,10 +261,11 @@ include __DIR__ . '/../includes/header.php';
                         <?php endfor; ?>
                     </div>
 
-                    <div class="mb-3">
-                            <label class="form-label">Foto Barang (Opsional, JPG/PNG/WEBP maks 2MB)</label>
-                            <input type="file" name="photo" class="form-control" accept="image/jpeg,image/png,image/webp">
-                        </div>
+                    <?php
+                    $existingPhoto = null;
+                    $photoLabel    = 'Foto Barang (Opsional, JPG/PNG/WEBP maks 2MB)';
+                    include __DIR__ . '/../includes/components/photo_upload_preview.php';
+                    ?>
  
                     <div class="d-flex gap-2">
                         <button type="submit" id="btnSubmitItem" class="btn btn-primary">Simpan Laporan</button>

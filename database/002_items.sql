@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS items (
     type ENUM('lost', 'found') NOT NULL,
     title VARCHAR(150) NOT NULL,
     description TEXT NOT NULL,
+    incident_date DATETIME NULL DEFAULT NULL,
     secret_detail TEXT NULL,
     photo VARCHAR(255) NULL,
     status ENUM('open', 'claim_pending', 'returned', 'closed') NOT NULL DEFAULT 'open',

@@ -9,6 +9,7 @@ Import file SQL ke database MySQL/MariaDB dengan urutan berikut:
 3. `database/003_claims.sql` untuk klaim, pertanyaan verifikasi, dan jawaban.
 4. `database/seed.sql` untuk data kategori dan lokasi.
 5. `database/005_item_coordinates.sql` untuk kolom titik koordinat peta (`latitude`, `longitude`) pada tabel `items`.
+6. `database/006_item_incident_date.sql` untuk kolom tanggal & waktu kejadian (`incident_date`) pada tabel `items`.
 
 ## Klaim dan verifikasi
 

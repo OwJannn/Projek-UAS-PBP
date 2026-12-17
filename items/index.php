@@ -40,7 +40,7 @@ if (in_array($status, $allowedStatus, true)) {
 }
 
 // Sengaja TIDAK memilih kolom secret_detail agar rahasia tidak bocor ke publik
-$sql = 'SELECT i.id, i.user_id, i.type, i.title, i.description, i.photo, i.status, i.created_at,
+$sql = 'SELECT i.id, i.user_id, i.type, i.title, i.description, i.incident_date, i.photo, i.status, i.created_at,
                i.latitude, i.longitude,
                c.name AS category_name, l.name AS location_name, u.nama AS reporter_name
         FROM items i
@@ -153,9 +153,28 @@ include __DIR__ . '/../includes/header.php';
             <div class="col">
                 <div class="card h-100 card-hover">
                     <?php if (!empty($item['photo'])): ?>
-                        <img src="<?= e(base_url('uploads/' . $item['photo'])) ?>"
-                             class="card-img-top item-card-img img-fluid"
-                             alt="<?= e($item['title']) ?>">
+                        <?php
+                        $cardPhotoUrl  = base_url('uploads/' . $item['photo']);
+                        $cardDetailUrl = base_url('items/detail.php?id=' . (int) $item['id']);
+                        ?>
+                        <div class="position-relative">
+                            <img src="<?= e($cardPhotoUrl) ?>"
+                                 class="card-img-top item-card-img img-fluid"
+                                 alt="<?= e($item['title']) ?>"
+                                 style="cursor: zoom-in;"
+                                 data-photo-preview="<?= e($cardPhotoUrl) ?>"
+                                 data-photo-title="<?= e($item['title']) ?>"
+                                 data-photo-detail-url="<?= e($cardDetailUrl) ?>"
+                                 title="Klik untuk preview foto penuh">
+                            <button type="button"
+                                    class="btn btn-mist-glass btn-sm position-absolute bottom-0 end-0 m-2 py-1 px-2 shadow-sm"
+                                    style="font-size: 0.75rem;"
+                                    data-photo-preview="<?= e($cardPhotoUrl) ?>"
+                                    data-photo-title="<?= e($item['title']) ?>"
+                                    data-photo-detail-url="<?= e($cardDetailUrl) ?>">
+                                Preview Foto
+                            </button>
+                        </div>
                     <?php else: ?>
                         <div class="item-card-img item-placeholder d-flex align-items-center justify-content-center">
                             Tanpa Foto
@@ -180,6 +199,9 @@ include __DIR__ . '/../includes/header.php';
 
                         <div class="small text-muted mb-3">
                             <div><?= e($item['category_name']) ?> &middot; <?= e($item['location_name']) ?></div>
+                            <?php if (!empty($item['incident_date'])): ?>
+                                <div>Kejadian: <?= e(format_datetime_id($item['incident_date'])) ?></div>
+                            <?php endif; ?>
                             <div>Oleh <?= e($item['reporter_name']) ?> &middot; <?= e(date('d/m/Y', strtotime($item['created_at']))) ?></div>
                         </div>
 
@@ -201,5 +223,7 @@ include __DIR__ . '/../includes/header.php';
         <?php endforeach; ?>
     </div>
 <?php endif; ?>
+
+<?php include __DIR__ . '/../includes/components/photo_lightbox_modal.php'; ?>
 
 <?php include __DIR__ . '/../includes/footer.php'; ?>

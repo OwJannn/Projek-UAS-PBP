@@ -6,7 +6,7 @@ $item = null;
 
 if ($itemId) {
     $stmt = $pdo->prepare(
-        "SELECT i.id, i.user_id, i.type, i.title, i.description, i.photo, i.status, i.created_at,
+        "SELECT i.id, i.user_id, i.type, i.title, i.description, i.incident_date, i.photo, i.status, i.created_at,
                 i.latitude, i.longitude,
                 c.name AS category_name, l.name AS location_name, u.nama AS reporter_name
          FROM items i
@@ -134,8 +134,22 @@ if ($isLoggedIn) {
     <div class="col-12 col-lg-7">
         <div class="card border-0 shadow-sm">
             <?php if (!empty($item['photo'])): ?>
-                <img src="<?= e(base_url('uploads/' . $item['photo'])) ?>"
-                     class="card-img-top item-card-img" alt="<?= e($item['title']) ?>">
+                <?php $detailPhotoUrl = base_url('uploads/' . $item['photo']); ?>
+                <div class="position-relative">
+                    <img src="<?= e($detailPhotoUrl) ?>"
+                         class="card-img-top item-card-img"
+                         alt="<?= e($item['title']) ?>"
+                         style="cursor: zoom-in;"
+                         data-photo-preview="<?= e($detailPhotoUrl) ?>"
+                         data-photo-title="<?= e($item['title']) ?>"
+                         title="Klik untuk lihat foto penuh">
+                    <button type="button"
+                            class="btn btn-mist-glass btn-sm position-absolute bottom-0 end-0 m-2 shadow-sm"
+                            data-photo-preview="<?= e($detailPhotoUrl) ?>"
+                            data-photo-title="<?= e($item['title']) ?>">
+                        Lihat Foto Penuh
+                    </button>
+                </div>
             <?php endif; ?>
             <div class="card-body p-4">
                 <div class="d-flex flex-wrap gap-2 mb-3">
@@ -150,6 +164,9 @@ if ($isLoggedIn) {
                     <?= e($item['location_name']) ?> &middot;
                     Dilaporkan oleh <?= e($item['reporter_name']) ?> pada
                     <?= e(date('d/m/Y', strtotime($item['created_at']))) ?>
+                    <?php if (!empty($item['incident_date'])): ?>
+                        <br><strong>Waktu Kejadian:</strong> <?= e(format_datetime_id($item['incident_date'])) ?>
+                    <?php endif; ?>
                 </p>
                 <p class="mb-0"><?= nl2br(e($item['description'])) ?></p>
                 <?php if ($item['latitude'] !== null && $item['longitude'] !== null): ?>
@@ -385,5 +402,7 @@ include __DIR__ . '/../includes/components/share_card_modal.php';
 })();
 </script>
 <?php endif; ?>
+
+<?php include __DIR__ . '/../includes/components/photo_lightbox_modal.php'; ?>
 
 <?php include __DIR__ . '/../includes/footer.php'; ?>

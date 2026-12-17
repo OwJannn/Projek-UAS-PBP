@@ -62,6 +62,40 @@ function format_tanggal_id(?string $datetime): string
     return date('d', $ts) . ' ' . ($months[$m] ?? date('M', $ts)) . ' ' . date('Y', $ts);
 }
 
+function format_datetime_id(?string $datetime): string
+{
+    if (!$datetime) {
+        return '-';
+    }
+    $ts = strtotime($datetime);
+    if ($ts === false) {
+        return '-';
+    }
+    return format_tanggal_id($datetime) . ', ' . date('H:i', $ts);
+}
+
+/**
+ * Validasi input datetime-local (YYYY-MM-DDTHH:MM) dari form create/edit barang.
+ * Return: 'Y-m-d H:i:s' atau null jika kosong/tidak valid.
+ */
+function parseIncidentDateTime(?string $raw, array &$errors): ?string
+{
+    $val = trim((string) ($raw ?? ''));
+    if ($val === '') {
+        return null;
+    }
+
+    foreach (['Y-m-d\TH:i', 'Y-m-d\TH:i:s', 'Y-m-d H:i:s', 'Y-m-d H:i'] as $fmt) {
+        $dt = DateTime::createFromFormat($fmt, $val);
+        if ($dt && $dt->format($fmt) === $val) {
+            return $dt->format('Y-m-d H:i:s');
+        }
+    }
+
+    $errors[] = 'Format tanggal & waktu kejadian tidak valid.';
+    return null;
+}
+
 function set_flash(string $type, string $message): void
 {
     $_SESSION['flash'] = [
