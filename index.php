@@ -2,6 +2,7 @@
 require_once __DIR__ . '/includes/init.php';
 
 $pageTitle = 'Beranda';
+$fullBleedHero = true;
 $items = [];
 $dbReady = true;
 
@@ -25,34 +26,43 @@ try {
 include __DIR__ . '/includes/header.php';
 ?>
 
-<section class="hero-banner p-4 p-md-5 mb-5">
-    <div class="row align-items-center">
-        <div class="col-lg-8">
-            <span class="hero-kicker mb-3">Portal Barang Kampus</span>
-            <h1 class="display-6 fw-bold mb-3">Temukan Kembali Barangmu dengan Lebih Tenang</h1>
-            <p class="mb-4 opacity-75" style="max-width: 56ch;">
-                Laporkan barang hilang atau temuan di area kampus lengkap dengan verifikasi klaim yang aman, jelas statusnya, dan mudah dipantau.
-            </p>
-            <div class="d-flex flex-wrap gap-2">
-                <a href="<?= e(base_url('items/index.php')) ?>" class="btn btn-primary">
-                    Cari Barang
+<section class="hero-full" style="--hero-bg: url('<?= e(base_url('assets/rektoratunesa.jpg')) ?>');">
+    <div class="hero-flash-slot">
+        <?php include __DIR__ . '/includes/components/alert.php'; ?>
+    </div>
+
+    <div class="hero-full-inner container-xl">
+        <p class="hero-eyebrow mb-3">Universitas Negeri Surabaya</p>
+        <h1 class="hero-title mb-3">Temukan Kembali Barangmu<br class="d-none d-sm-inline"> dengan Lebih Tenang</h1>
+        <p class="hero-subtitle mb-4">
+            Portal resmi pelaporan barang hilang dan temuan di area kampus — dengan alur verifikasi klaim yang jelas, aman, dan mudah dipantau.
+        </p>
+        <div class="hero-actions d-flex flex-wrap justify-content-center gap-2 gap-sm-3">
+            <a href="<?= e(base_url('items/index.php')) ?>" class="btn btn-hero-primary">
+                Cari Barang
+            </a>
+            <?php if (!empty($_SESSION['user_id'])): ?>
+                <a href="<?= e(base_url('items/create.php')) ?>" class="btn btn-hero-ghost">
+                    + Lapor Barang
                 </a>
-                <?php if (!empty($_SESSION['user_id'])): ?>
-                    <a href="<?= e(base_url('items/create.php')) ?>" class="btn btn-mist-glass">
-                        + Lapor Barang
-                    </a>
-                    <a href="<?= e(base_url('claims/matching.php')) ?>" class="btn btn-mist-glass">
-                        Pencocokan AI
-                    </a>
-                <?php else: ?>
-                    <a href="<?= e(base_url('auth/register.php')) ?>" class="btn btn-mist-glass">
-                        Daftar Akun
-                    </a>
-                <?php endif; ?>
-            </div>
+                <a href="<?= e(base_url('claims/matching.php')) ?>" class="btn btn-hero-ghost">
+                    Pencocokan AI
+                </a>
+            <?php else: ?>
+                <a href="<?= e(base_url('auth/register.php')) ?>" class="btn btn-hero-ghost">
+                    Daftar Akun
+                </a>
+            <?php endif; ?>
         </div>
     </div>
+
+    <a href="#laporan-terbaru" class="hero-scroll-cue" aria-label="Gulir ke laporan terbaru">
+        <span>Laporan Terbaru</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </a>
 </section>
+
+<main id="laporan-terbaru" class="serene-main container-xl flex-grow-1 d-flex flex-column pt-4 pt-md-5">
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
     <div>

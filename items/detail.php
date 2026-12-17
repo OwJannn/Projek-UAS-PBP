@@ -138,9 +138,16 @@ $isOwnerOrAdmin = $isLoggedIn && (
                     <?= e(date('d/m/Y', strtotime($item['created_at']))) ?>
                 </p>
                 <p class="mb-0"><?= nl2br(e($item['description'])) ?></p>
-                <?php if ($isOwnerOrAdmin): ?>
-                    <hr class="my-4 opacity-25">
-                    <div class="d-flex flex-wrap gap-2">
+                <hr class="my-4 opacity-25">
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button"
+                            class="btn btn-mist-mint btn-sm d-inline-flex align-items-center gap-1"
+                            data-bs-toggle="modal"
+                            data-bs-target="#autoShareCardModal">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                        <span>Bagikan Kartu</span>
+                    </button>
+                    <?php if ($isOwnerOrAdmin): ?>
                         <a href="<?= e(base_url('items/edit.php?id=' . (int) $item['id'])) ?>"
                         class="btn btn-mist-soft btn-sm">
                             Edit Barang
@@ -152,8 +159,8 @@ $isOwnerOrAdmin = $isLoggedIn && (
                             <input type="hidden" name="id" value="<?= (int) $item['id'] ?>">
                             <button type="submit" class="btn btn-mist-rose btn-sm">Hapus</button>
                         </form>
-                    </div>
-                <?php endif; ?>
+                    <?php endif; ?>
+                </div>
             </div>
         </div>
         <a href="<?= e(base_url('items/index.php')) ?>" class="btn btn-link px-0 mt-2">
@@ -203,5 +210,15 @@ $isOwnerOrAdmin = $isLoggedIn && (
         </div>
     </div>
 </div>
+
+<?php
+$shareCardItem      = $item;
+$shareModalAutoOpen = !empty($_SESSION['auto_share_item_id'])
+    && (int) $_SESSION['auto_share_item_id'] === (int) $item['id'];
+if ($shareModalAutoOpen) {
+    unset($_SESSION['auto_share_item_id']);
+}
+include __DIR__ . '/../includes/components/share_card_modal.php';
+?>
 
 <?php include __DIR__ . '/../includes/footer.php'; ?>

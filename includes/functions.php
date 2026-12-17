@@ -21,6 +21,47 @@ function base_url(string $path = ''): string
     return $path === '' ? ($base === '' ? '/' : $base . '/') : $base . '/' . $path;
 }
 
+if (!defined('PUBLIC_SITE_URL')) {
+    define('PUBLIC_SITE_URL', 'https://lostandfound.rf.gd');
+}
+
+function public_url(string $path = ''): string
+{
+    $root = rtrim(PUBLIC_SITE_URL, '/');
+    $path = ltrim($path, '/');
+    return $path === '' ? $root . '/' : $root . '/' . $path;
+}
+
+function public_host(): string
+{
+    return (string) (parse_url(PUBLIC_SITE_URL, PHP_URL_HOST) ?: 'lostandfound.rf.gd');
+}
+
+function absolute_url(string $path = ''): string
+{
+    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['SERVER_PORT'] ?? null) == 443)
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    $scheme = $isHttps ? 'https' : 'http';
+    $host   = $_SERVER['HTTP_HOST'] ?? 'localhost';
+    return $scheme . '://' . $host . base_url($path);
+}
+
+function format_tanggal_id(?string $datetime): string
+{
+    $ts = $datetime ? strtotime($datetime) : time();
+    if ($ts === false) {
+        $ts = time();
+    }
+    $months = [
+        1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr',
+        5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu',
+        9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des',
+    ];
+    $m = (int) date('n', $ts);
+    return date('d', $ts) . ' ' . ($months[$m] ?? date('M', $ts)) . ' ' . date('Y', $ts);
+}
+
 function set_flash(string $type, string $message): void
 {
     $_SESSION['flash'] = [

@@ -53,17 +53,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
  
     // Pastikan ID kategori & lokasi benar-benar ada di database
+    $categoryName = '';
+    $locationName = '';
     if (empty($errors)) {
-        $cekCat = $pdo->prepare("SELECT id FROM categories WHERE id = ?");
+        $cekCat = $pdo->prepare("SELECT id, name FROM categories WHERE id = ?");
         $cekCat->execute([$categoryId]);
-        if (!$cekCat->fetch()) {
+        $catRow = $cekCat->fetch();
+        if (!$catRow) {
             $errors[] = "Kategori tidak ditemukan.";
+        } else {
+            $categoryName = (string) $catRow['name'];
         }
  
-        $cekLoc = $pdo->prepare("SELECT id FROM locations WHERE id = ?");
+        $cekLoc = $pdo->prepare("SELECT id, name FROM locations WHERE id = ?");
         $cekLoc->execute([$locationId]);
-        if (!$cekLoc->fetch()) {
+        $locRow = $cekLoc->fetch();
+        if (!$locRow) {
             $errors[] = "Lokasi tidak ditemukan.";
+        } else {
+            $locationName = (string) $locRow['name'];
         }
     }
 
@@ -117,8 +125,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw $exception;
         }
  
+        $_SESSION['auto_share_item_id'] = $itemId;
+
         set_flash('success', 'Laporan barang berhasil diposting!');
-        header('Location: ' . base_url('items/index.php'));
+        header('Location: ' . base_url('items/detail.php?id=' . $itemId));
         exit;
     }
 }
