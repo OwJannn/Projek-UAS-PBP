@@ -419,14 +419,31 @@ $quickReplies = [
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" crossorigin="anonymous">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
     <style>
+        :root {
+            --mist-sky: #B9D8FF;
+            --mist-lavender: #D8C5FF;
+            --mist-mint: #D8F8E7;
+            --mist-grey: #E6E9F0;
+            --mist-ink: #3E4362;
+            --mist-muted: #6C7393;
+            --mist-canvas: #F5F7FB;
+            --mist-surface: #FFFFFF;
+            --mist-accent: #4E7AD1;
+            --mist-accent-hover: #3D66BA;
+        }
         html, body {
             height: 100%;
             margin: 0;
             padding: 0;
             overflow: hidden;
             font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-            background: #e9eef5;
-            color: #1e293b;
+            background-color: var(--mist-canvas);
+            background-image:
+                radial-gradient(at 0% 0%, rgba(185, 216, 255, 0.35) 0px, transparent 50%),
+                radial-gradient(at 100% 10%, rgba(216, 197, 255, 0.30) 0px, transparent 45%),
+                radial-gradient(at 15% 90%, rgba(216, 248, 231, 0.35) 0px, transparent 45%);
+            color: var(--mist-ink);
+            -webkit-font-smoothing: antialiased;
         }
         .chat-app {
             display: flex;
@@ -436,18 +453,31 @@ $quickReplies = [
             width: 100%;
             max-width: 780px;
             margin: 0 auto;
-            background: #f4f7fb;
-            box-shadow: 0 0 32px rgba(15, 23, 42, 0.08);
+            background: rgba(248, 250, 254, 0.92);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            box-shadow: 0 18px 40px -12px rgba(62, 67, 98, 0.14);
+            overflow: hidden;
         }
-        /* Topbar statis ala Shopee/Tokopedia */
+        @media (min-width: 768px) {
+            body {
+                padding: 1rem;
+            }
+            .chat-app {
+                height: calc(100vh - 2rem);
+                height: calc(100dvh - 2rem);
+                border-radius: 1.5rem;
+            }
+        }
+        /* Topbar Chat (Serene Mist) */
         .chat-topbar {
             flex-shrink: 0;
             display: flex;
             align-items: center;
-            gap: 0.65rem;
-            padding: 0.6rem 0.85rem;
-            background: #ffffff;
-            border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+            gap: 0.7rem;
+            padding: 0.75rem 1rem;
+            background: rgba(255, 255, 255, 0.92);
+            box-shadow: 0 4px 16px -10px rgba(62, 67, 98, 0.10);
             z-index: 10;
         }
         .chat-back-btn {
@@ -456,24 +486,25 @@ $quickReplies = [
             justify-content: center;
             width: 36px;
             height: 36px;
-            border-radius: 50%;
-            color: #1e293b;
+            border-radius: 0.85rem;
+            background: var(--mist-canvas);
+            color: var(--mist-ink);
             text-decoration: none;
             flex-shrink: 0;
-            transition: background 0.15s ease;
+            transition: background 0.18s ease;
         }
         .chat-back-btn:hover {
-            background: rgba(15, 23, 42, 0.06);
-            color: #0f172a;
+            background: rgba(185, 216, 255, 0.55);
+            color: var(--mist-ink);
         }
         .chat-avatar {
-            width: 36px;
-            height: 36px;
+            width: 38px;
+            height: 38px;
             border-radius: 50%;
-            background: #1e3a5f;
-            color: #ffffff;
+            background: linear-gradient(135deg, var(--mist-sky), var(--mist-lavender));
+            color: var(--mist-ink);
             font-weight: 700;
-            font-size: 0.9rem;
+            font-size: 0.92rem;
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -481,12 +512,13 @@ $quickReplies = [
         }
         .chat-partner-name {
             font-weight: 700;
-            font-size: 0.94rem;
-            line-height: 1.2;
+            font-size: 0.95rem;
+            line-height: 1.25;
+            color: var(--mist-ink);
         }
         .chat-partner-sub {
-            font-size: 0.74rem;
-            color: #64748b;
+            font-size: 0.75rem;
+            color: var(--mist-muted);
             display: flex;
             align-items: center;
             gap: 0.35rem;
@@ -495,7 +527,7 @@ $quickReplies = [
             width: 7px;
             height: 7px;
             border-radius: 50%;
-            background: #16a34a;
+            background: #22A06B;
             display: inline-block;
         }
         .chat-icon-btn {
@@ -504,112 +536,138 @@ $quickReplies = [
             justify-content: center;
             width: 34px;
             height: 34px;
-            border-radius: 50%;
+            border-radius: 0.85rem;
             border: none;
-            background: transparent;
-            color: #475569;
+            background: #FCDFE4;
+            color: #8C2D3E !important;
             flex-shrink: 0;
+            transition: background 0.18s ease;
         }
         .chat-icon-btn:hover {
-            background: rgba(15, 23, 42, 0.06);
-            color: #0f172a;
+            background: #F8C6CF;
         }
 
         /* Slim Static Item Card tepat di bawah topbar */
         .chat-item-banner {
             flex-shrink: 0;
-            background: #ffffff;
-            border-bottom: 1px solid rgba(15, 23, 42, 0.08);
-            padding: 0.45rem 0.85rem;
+            background: rgba(255, 255, 255, 0.86);
+            padding: 0.55rem 1rem 0.65rem;
+            box-shadow: 0 8px 20px -14px rgba(62, 67, 98, 0.12);
             z-index: 9;
         }
         .chat-item-card {
             display: flex;
             align-items: center;
             gap: 0.65rem;
-            padding: 0.4rem 0.6rem;
-            border-radius: 10px;
-            background: #f8fafc;
-            border: 1px solid rgba(15, 23, 42, 0.08);
+            padding: 0.45rem 0.7rem;
+            border-radius: 1rem;
+            background: var(--mist-canvas);
+            border: none;
             text-decoration: none;
             color: inherit;
-            transition: background 0.15s ease;
+            transition: background 0.18s ease;
         }
         .chat-item-card:hover {
-            background: #f1f5f9;
+            background: rgba(185, 216, 255, 0.30);
             color: inherit;
         }
         .chat-item-thumb {
-            width: 40px;
-            height: 40px;
-            border-radius: 8px;
+            width: 42px;
+            height: 42px;
+            border-radius: 0.7rem;
             object-fit: cover;
             flex-shrink: 0;
-            background: #e2e8f0;
+            background: linear-gradient(135deg, var(--mist-grey), rgba(185, 216, 255, 0.45));
             display: flex;
             align-items: center;
             justify-content: center;
             font-size: 0.65rem;
-            color: #64748b;
+            font-weight: 600;
+            color: var(--mist-muted);
         }
         .chat-item-title {
-            font-weight: 600;
-            font-size: 0.84rem;
+            font-weight: 700;
+            font-size: 0.86rem;
             line-height: 1.25;
-            color: #0f172a;
+            color: var(--mist-ink);
         }
         .chat-item-meta {
-            font-size: 0.72rem;
-            color: #64748b;
+            font-size: 0.74rem;
+            color: var(--mist-muted);
             display: flex;
             align-items: center;
-            gap: 0.35rem;
-            margin-top: 1px;
+            gap: 0.4rem;
+            margin-top: 2px;
         }
         .chat-item-pill {
-            font-size: 0.66rem;
+            font-size: 0.67rem;
             font-weight: 600;
-            padding: 0.1rem 0.4rem;
+            padding: 0.14rem 0.5rem;
             border-radius: 999px;
         }
         .chat-item-pill.is-lost {
-            background: #fee2e2;
-            color: #b91c1c;
+            background: #FCDFE4;
+            color: #8C2D3E;
         }
         .chat-item-pill.is-found {
-            background: #dcfce7;
-            color: #15803d;
+            background: var(--mist-mint);
+            color: #1F5B42;
         }
         .chat-item-detail-link {
-            font-size: 0.74rem;
+            font-size: 0.76rem;
             font-weight: 600;
-            color: #1e3a5f;
+            color: var(--mist-accent);
             white-space: nowrap;
             flex-shrink: 0;
+        }
+        .chat-handover-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+            padding: 0.45rem 0.7rem;
+            border-radius: 0.9rem;
+            background: rgba(216, 248, 231, 0.42);
+        }
+        .btn-handover-mint {
+            background-color: var(--mist-mint);
+            color: #1F5B42;
+            border: none;
+            border-radius: 999px;
+            font-weight: 600;
+            font-size: 0.78rem;
+            padding: 0.35rem 0.9rem;
+            transition: background-color 0.18s ease;
+        }
+        .btn-handover-mint:hover {
+            background-color: #C2F0D8;
+            color: #174733;
         }
 
         /* Area Pesan (satu-satunya yang scroll) */
         .chat-messages-area {
             flex: 1 1 auto;
             overflow-y: auto;
-            padding: 0.85rem 0.85rem 1rem;
+            padding: 1rem 1rem 1.1rem;
             -webkit-overflow-scrolling: touch;
         }
         .chat-safety-tip {
-            background: rgba(30, 58, 95, 0.06);
-            color: #334155;
-            font-size: 0.74rem;
-            line-height: 1.4;
+            background: rgba(185, 216, 255, 0.28);
+            color: var(--mist-ink);
+            font-size: 0.75rem;
+            line-height: 1.45;
             text-align: center;
-            padding: 0.45rem 0.75rem;
-            border-radius: 10px;
-            margin: 0 auto 0.9rem;
+            padding: 0.5rem 0.85rem;
+            border-radius: 0.9rem;
+            margin: 0 auto 0.95rem;
             max-width: 520px;
         }
         .chat-bubble-row {
             display: flex;
             flex-direction: column;
-            margin-bottom: 0.65rem;
+            margin-bottom: 0.7rem;
         }
         .chat-bubble-row.is-mine {
             align-items: flex-end;
@@ -619,46 +677,48 @@ $quickReplies = [
         }
         .chat-bubble {
             max-width: 80%;
-            padding: 0.55rem 0.85rem;
-            border-radius: 16px;
+            padding: 0.6rem 0.95rem;
+            border-radius: 1.15rem;
             font-size: 0.9rem;
-            line-height: 1.42;
+            line-height: 1.45;
             word-break: break-word;
             white-space: pre-wrap;
         }
         .chat-bubble-row.is-mine .chat-bubble {
-            background: #1e3a5f;
+            background: var(--mist-accent);
             color: #ffffff;
-            border-bottom-right-radius: 4px;
+            border-bottom-right-radius: 0.35rem;
+            box-shadow: 0 6px 16px -8px rgba(78, 122, 209, 0.45);
         }
         .chat-bubble-row.is-other .chat-bubble {
             background: #ffffff;
-            color: #1e293b;
-            border: 1px solid rgba(15, 23, 42, 0.08);
-            border-bottom-left-radius: 4px;
+            color: var(--mist-ink);
+            border: none;
+            border-bottom-left-radius: 0.35rem;
+            box-shadow: 0 6px 18px -10px rgba(62, 67, 98, 0.14);
         }
         .chat-bubble-row.is-sending .chat-bubble {
             opacity: 0.7;
         }
         .chat-meta {
-            font-size: 0.69rem;
-            color: #64748b;
-            margin-top: 0.2rem;
+            font-size: 0.7rem;
+            color: var(--mist-muted);
+            margin-top: 0.22rem;
             padding: 0 0.25rem;
         }
 
         /* Composer bawah statis */
         .chat-composer-wrap {
             flex-shrink: 0;
-            background: #ffffff;
-            border-top: 1px solid rgba(15, 23, 42, 0.08);
-            padding: 0.45rem 0.75rem calc(0.55rem + env(safe-area-inset-bottom, 0px));
+            background: rgba(255, 255, 255, 0.94);
+            box-shadow: 0 -6px 20px -14px rgba(62, 67, 98, 0.14);
+            padding: 0.55rem 0.9rem calc(0.65rem + env(safe-area-inset-bottom, 0px));
         }
         .chat-quick-bar {
             display: flex;
-            gap: 0.35rem;
+            gap: 0.4rem;
             overflow-x: auto;
-            padding-bottom: 0.45rem;
+            padding-bottom: 0.5rem;
             -webkit-overflow-scrolling: touch;
             scrollbar-width: none;
         }
@@ -666,59 +726,63 @@ $quickReplies = [
             display: none;
         }
         .chat-quick-chip {
-            border: 1px solid rgba(30, 58, 95, 0.2);
-            background: #f8fafc;
-            color: #1e3a5f;
+            border: none;
+            background: rgba(185, 216, 255, 0.35);
+            color: var(--mist-ink);
             border-radius: 999px;
-            padding: 0.22rem 0.65rem;
-            font-size: 0.74rem;
-            font-weight: 500;
+            padding: 0.28rem 0.75rem;
+            font-size: 0.75rem;
+            font-weight: 600;
             white-space: nowrap;
             flex-shrink: 0;
             cursor: pointer;
-            transition: background 0.15s ease;
+            transition: background 0.18s ease;
         }
         .chat-quick-chip:hover {
-            background: #e2e8f0;
+            background: var(--mist-sky);
         }
         .chat-input-row {
             display: flex;
             align-items: flex-end;
-            gap: 0.5rem;
+            gap: 0.55rem;
         }
         .chat-textarea {
             flex: 1 1 auto;
             resize: none;
-            border: 1px solid rgba(15, 23, 42, 0.14);
-            border-radius: 20px;
-            padding: 0.5rem 0.9rem;
+            border: 2px solid transparent;
+            border-radius: 1.25rem;
+            padding: 0.55rem 0.95rem;
             font-size: 0.9rem;
             line-height: 1.35;
             max-height: 96px;
             overflow-y: auto;
-            background: #f8fafc;
+            background: #F0F3F8;
+            color: var(--mist-ink);
             outline: none;
+            transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
         }
         .chat-textarea:focus {
             background: #ffffff;
-            border-color: #1e3a5f;
-            box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.1);
+            border-color: var(--mist-sky);
+            box-shadow: 0 0 0 4px rgba(185, 216, 255, 0.35);
         }
         .chat-send-btn {
-            width: 40px;
-            height: 40px;
+            width: 42px;
+            height: 42px;
             border-radius: 50%;
             border: none;
-            background: #1e3a5f;
+            background: var(--mist-accent);
             color: #ffffff;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             flex-shrink: 0;
-            transition: background 0.15s ease, opacity 0.15s ease;
+            box-shadow: 0 8px 18px -8px rgba(78, 122, 209, 0.55);
+            transition: background 0.18s ease, opacity 0.18s ease, transform 0.15s ease;
         }
         .chat-send-btn:hover {
-            background: #152c49;
+            background: var(--mist-accent-hover);
+            transform: translateY(-1px);
         }
         .chat-send-btn:disabled {
             opacity: 0.55;
@@ -779,19 +843,19 @@ $quickReplies = [
             </a>
 
             <?php if ($chatActive): ?>
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2 pt-2 border-top border-secondary-subtle">
+                <div class="chat-handover-bar">
                     <?php if ($isHandoverDone): ?>
-                        <span class="badge bg-success-subtle text-success-emphasis px-3 py-2 rounded-pill small">
+                        <span class="badge rounded-pill px-3 py-2" style="background: var(--mist-mint); color: #1F5B42; font-size: 0.76rem;">
                             &#10003; Serah Terima Selesai
                         </span>
-                        <span class="small text-muted">Status barang sudah ditutup.</span>
+                        <span class="small" style="color: var(--mist-muted); font-size: 0.76rem;">Status barang sudah ditutup.</span>
                     <?php else: ?>
-                        <span class="small text-muted">Sudah bertemu &amp; serah terima barang?</span>
+                        <span class="small" style="color: var(--mist-ink); font-size: 0.78rem;">Sudah bertemu &amp; serah terima barang?</span>
                         <form method="POST" action="" class="m-0"
                               onsubmit="return confirm('Konfirmasi bahwa barang sudah diterima dan serah terima selesai?');">
                             <?= csrfInput() ?>
                             <input type="hidden" name="action" value="confirm_handover">
-                            <button type="submit" class="btn btn-success btn-sm rounded-pill px-3">
+                            <button type="submit" class="btn-handover-mint">
                                 &#10003; Serah Terima Selesai
                             </button>
                         </form>

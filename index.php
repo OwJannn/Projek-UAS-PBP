@@ -35,7 +35,7 @@ include __DIR__ . '/includes/header.php';
         <p class="hero-eyebrow mb-3">Universitas Negeri Surabaya</p>
         <h1 class="hero-title mb-3">Temukan Kembali Barangmu<br class="d-none d-sm-inline"> dengan Lebih Tenang</h1>
         <p class="hero-subtitle mb-4">
-            Portal resmi pelaporan barang hilang dan temuan di area kampus — dengan alur verifikasi klaim yang jelas, aman, dan mudah dipantau.
+            Laporkan barang hilang atau temuan di lingkungan kampus UNESA dan pantau proses klaimnya di satu tempat.
         </p>
         <div class="hero-actions d-flex flex-wrap justify-content-center gap-2 gap-sm-3">
             <a href="<?= e(base_url('items/index.php')) ?>" class="btn btn-hero-primary">
