@@ -9,6 +9,8 @@ $cssVersion    = @filemtime(__DIR__ . '/../assets/css/style.css') ?: '1';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e($pageTitle) ?> - Lost &amp; Found Kampus</title>
+    <link rel="icon" type="image/png" href="<?= e(base_url('assets/favicon.png')) ?>?v=<?= e((string) (@filemtime(__DIR__ . '/../assets/favicon.png') ?: '1')) ?>">
+    <link rel="apple-touch-icon" href="<?= e(base_url('assets/logo.png')) ?>?v=<?= e((string) (@filemtime(__DIR__ . '/../assets/logo.png') ?: '1')) ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" crossorigin="anonymous">
@@ -29,7 +31,8 @@ $cssVersion    = @filemtime(__DIR__ . '/../assets/css/style.css') ?: '1';
                     <button type="button" id="sidebarToggleBtn" class="topbar-menu-btn d-none d-lg-inline-flex" aria-label="Buka atau tutup menu sidebar" title="Menu">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
                     </button>
-                    <a class="text-decoration-none d-flex align-items-center topbar-brand" href="<?= e(base_url('index.php')) ?>">
+                    <a class="text-decoration-none d-flex align-items-center gap-2 topbar-brand" href="<?= e(base_url('index.php')) ?>">
+                        <img src="<?= e(base_url('assets/logo.png')) ?>?v=<?= e((string) (@filemtime(__DIR__ . '/../assets/logo.png') ?: '1')) ?>" alt="Logo Lost &amp; Found" width="32" height="32" class="topbar-logo flex-shrink-0" style="object-fit: contain;">
                         <span>Lost &amp; Found</span>
                     </a>
                 </div>

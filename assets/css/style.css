@@ -432,6 +432,17 @@ body.has-full-hero .serene-topbar-wrap:not(.is-scrolled) .topbar-brand {
     text-shadow: 0 1px 12px rgba(10, 22, 46, 0.35);
 }
 
+.topbar-logo {
+    transition: background-color 0.2s ease, padding 0.2s ease, box-shadow 0.2s ease;
+}
+
+body.has-full-hero .serene-topbar-wrap:not(.is-scrolled) .topbar-logo {
+    background-color: rgba(255, 255, 255, 0.92);
+    padding: 3px;
+    border-radius: 10px;
+    box-shadow: 0 4px 14px rgba(10, 22, 46, 0.28);
+}
+
 body.has-full-hero .serene-topbar-wrap:not(.is-scrolled) .topbar-menu-btn,
 body.has-full-hero .serene-topbar-wrap:not(.is-scrolled) .serene-topbar .btn-mist-glass {
     background-color: rgba(255, 255, 255, 0.16);
