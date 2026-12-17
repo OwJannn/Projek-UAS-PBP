@@ -374,7 +374,7 @@ if ($chatActive) {
         $markRead->execute([$claimId, $currentUserId]);
 
         $msgStmt = $pdo->prepare(
-            "SELECT cm.id, cm.sender_id, cm.message, cm.created_at,
+            "SELECT cm.id, cm.sender_id, cm.message, cm.attachment, cm.latitude, cm.longitude, cm.location_label, cm.created_at,
                     u.nama AS sender_name, u.role AS sender_role
              FROM claim_messages cm
              JOIN users u ON u.id = cm.sender_id
@@ -677,12 +677,15 @@ $quickReplies = [
             align-items: flex-start;
         }
         .chat-bubble {
-            max-width: 80%;
-            padding: 0.6rem 0.95rem;
+            width: fit-content;
+            max-width: 78%;
+            padding: 0.58rem 0.9rem;
             border-radius: 1.15rem;
             font-size: 0.9rem;
             line-height: 1.45;
             word-break: break-word;
+        }
+        .chat-text {
             white-space: pre-wrap;
         }
         .chat-bubble-row.is-mine .chat-bubble {
@@ -787,6 +790,133 @@ $quickReplies = [
         }
         .chat-send-btn:disabled {
             opacity: 0.55;
+        }
+        .chat-attach-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: none;
+            background: #F0F3F8;
+            color: var(--mist-ink);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+        .chat-attach-btn:hover {
+            background: var(--mist-sky);
+            color: var(--mist-accent-hover);
+        }
+        .chat-media-preview {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            padding: 0.4rem 0.6rem;
+            margin-bottom: 0.45rem;
+            background: #F4F7FC;
+            border-radius: 0.85rem;
+            font-size: 0.78rem;
+        }
+        .chat-media-preview img {
+            width: 44px;
+            height: 44px;
+            border-radius: 8px;
+            object-fit: cover;
+            flex-shrink: 0;
+        }
+        .chat-media-img {
+            display: block;
+            max-width: 220px;
+            max-height: 240px;
+            width: 100%;
+            border-radius: 10px;
+            object-fit: cover;
+            cursor: pointer;
+        }
+        .chat-loc-card {
+            display: block;
+            padding: 0.55rem 0.7rem;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.16);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            text-decoration: none;
+            color: inherit;
+            min-width: 195px;
+        }
+        .chat-bubble-row.is-other .chat-loc-card {
+            background: #F4F7FC;
+            border-color: rgba(78, 122, 209, 0.22);
+            color: var(--mist-ink);
+        }
+        .chat-loc-title {
+            font-weight: 700;
+            font-size: 0.82rem;
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+        .chat-loc-sub {
+            font-size: 0.72rem;
+            opacity: 0.85;
+            margin-top: 2px;
+        }
+        /* Overlay Lightbox Media dengan Bingkai & Tombol X */
+        .media-lightbox {
+            position: fixed;
+            inset: 0;
+            z-index: 2050;
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+        .media-lightbox.is-open {
+            display: flex;
+        }
+        .media-lightbox-frame {
+            position: relative;
+            background: #ffffff;
+            padding: 2.55rem 0.65rem 0.65rem;
+            border-radius: 1.1rem;
+            box-shadow: 0 24px 60px -12px rgba(15, 23, 42, 0.45);
+            max-width: min(92vw, 760px);
+            max-height: 88vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .media-lightbox-close {
+            position: absolute;
+            top: 0.45rem;
+            right: 0.55rem;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            border: none;
+            background: #F0F3F8;
+            color: var(--mist-ink);
+            font-size: 1.15rem;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+        .media-lightbox-close:hover {
+            background: #FCDFE4;
+            color: #8C2D3E;
+        }
+        .media-lightbox-img {
+            display: block;
+            max-width: 100%;
+            max-height: calc(88vh - 3.3rem);
+            border-radius: 0.7rem;
+            object-fit: contain;
         }
     </style>
 </head>
@@ -901,7 +1031,33 @@ $quickReplies = [
                         }
                         ?>
                         <div class="chat-bubble-row <?= $isMine ? 'is-mine' : 'is-other' ?>" data-msg-id="<?= (int) $msg['id'] ?>">
-                            <div class="chat-bubble"><?= e($msg['message']) ?></div>
+                            <div class="chat-bubble">
+                                <?php if (!empty($msg['attachment'])): ?>
+                                    <a href="<?= e(base_url('uploads/' . $msg['attachment'])) ?>" class="d-block js-media-lightbox <?= ($msg['message'] !== '' || $msg['latitude'] !== null) ? 'mb-2' : '' ?>">
+                                        <img src="<?= e(base_url('uploads/' . $msg['attachment'])) ?>" alt="Lampiran foto" class="chat-media-img">
+                                    </a>
+                                <?php endif; ?>
+                                <?php if (isset($msg['latitude'], $msg['longitude']) && $msg['latitude'] !== null && $msg['longitude'] !== null): ?>
+                                    <?php
+                                    $mLat = (float) $msg['latitude'];
+                                    $mLng = (float) $msg['longitude'];
+                                    $mUrl = 'https://www.google.com/maps?q=' . rawurlencode($mLat . ',' . $mLng);
+                                    $mLbl = !empty($msg['location_label']) ? $msg['location_label'] : 'Lokasi Serah Terima';
+                                    ?>
+                                    <a href="<?= e($mUrl) ?>" target="_blank" rel="noopener noreferrer" class="chat-loc-card <?= $msg['message'] !== '' ? 'mb-2' : '' ?>">
+                                        <div class="chat-loc-title">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                                            <span><?= e($mLbl) ?></span>
+                                        </div>
+                                        <div class="chat-loc-sub">
+                                            <?= e(number_format($mLat, 5, '.', '')) ?>, <?= e(number_format($mLng, 5, '.', '')) ?> &middot; Buka Google Maps &rsaquo;
+                                        </div>
+                                    </a>
+                                <?php endif; ?>
+                                <?php if (trim((string) $msg['message']) !== ''): ?>
+                                    <div class="chat-text"><?= e($msg['message']) ?></div>
+                                <?php endif; ?>
+                            </div>
                             <div class="chat-meta">
                                 <?= $isMine ? 'Anda' : e($msg['sender_name']) ?> (<?= e($roleLabel) ?>) &middot; <?= e(date('d/m H:i', strtotime($msg['created_at']))) ?>
                             </div>
@@ -924,16 +1080,33 @@ $quickReplies = [
 
                 <div id="chatErrorAlert" class="alert alert-danger py-1 px-2 small d-none mb-2"></div>
 
-                <form id="chatForm" method="post" action="<?= e(base_url('claims/pesan_api.php')) ?>" class="chat-input-row">
+                <div id="chatMediaPreview" class="chat-media-preview d-none">
+                    <img id="chatMediaThumb" src="" alt="Pratinjau foto">
+                    <div class="flex-grow-1 min-w-0">
+                        <div id="chatMediaName" class="fw-semibold text-truncate"></div>
+                        <div class="text-muted" style="font-size: 0.7rem;">Siap dikirim (opsional tambah keterangan)</div>
+                    </div>
+                    <button type="button" id="chatMediaClear" class="btn-close" aria-label="Batal pilih foto"></button>
+                </div>
+
+                <form id="chatForm" method="post" action="<?= e(base_url('claims/pesan_api.php')) ?>" enctype="multipart/form-data" class="chat-input-row">
                     <?= csrfInput() ?>
                     <input type="hidden" name="claim_id" value="<?= (int) $claimId ?>">
+                    <input type="file" id="chatMediaInput" name="media" accept="image/jpeg,image/png,image/webp" class="d-none">
+
+                    <button type="button" id="chatMediaBtn" class="chat-attach-btn" title="Kirim Foto / Media" aria-label="Kirim Foto">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                    </button>
+                    <button type="button" id="chatLocBtn" class="chat-attach-btn" data-bs-toggle="modal" data-bs-target="#sharelocModal" title="Bagikan Lokasi (Shareloc)" aria-label="Bagikan Lokasi">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                    </button>
+
                     <textarea id="chatInput"
                               name="message"
                               rows="1"
                               maxlength="1000"
                               class="chat-textarea"
-                              placeholder="Tulis pesan..."
-                              required></textarea>
+                              placeholder="Tulis pesan..."></textarea>
                     <button type="submit" id="chatSendBtn" class="chat-send-btn" aria-label="Kirim pesan" title="Kirim">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
                     </button>
@@ -979,17 +1152,76 @@ $quickReplies = [
         </form>
     </div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <?php endif; ?>
+
+<?php if ($chatActive): ?>
+<!-- Modal Shareloc -->
+<div class="modal fade" id="sharelocModal" tabindex="-1" aria-labelledby="sharelocModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h6 fw-bold" id="sharelocModalLabel">Bagikan Lokasi Serah Terima (Shareloc)</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body">
+                <div id="sharelocStatus" class="alert alert-danger py-2 small d-none mb-3"></div>
+                <button type="button" id="sharelocGpsBtn" class="btn btn-primary w-100 mb-3 d-flex align-items-center justify-content-center gap-2">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+                    <span>Kirim Lokasi GPS Saya Sekarang</span>
+                </button>
+
+                <div class="small fw-semibold text-muted mb-2">Atau pilih titik serah terima aman di UNESA:</div>
+                <div class="d-grid gap-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm text-start js-preset-loc"
+                            data-lat="-7.311200" data-lng="112.728900" data-label="Pos Satpam Rektorat UNESA (Ketintang)">
+                        📍 Pos Satpam Rektorat UNESA (Ketintang)
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm text-start js-preset-loc"
+                            data-lat="-7.300500" data-lng="112.673200" data-label="Pos Satpam UNESA Lidah Wetan">
+                        📍 Pos Satpam UNESA Lidah Wetan
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm text-start js-preset-loc"
+                            data-lat="-7.311950" data-lng="112.727800" data-label="Perpustakaan Pusat UNESA">
+                        📍 Perpustakaan Pusat UNESA
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm text-start js-preset-loc"
+                            data-lat="-7.312600" data-lng="112.729400" data-label="Masjid Baitul Makmur UNESA">
+                        📍 Masjid Baitul Makmur UNESA
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+
+<div id="mediaLightbox" class="media-lightbox" role="dialog" aria-modal="true" aria-label="Pratinjau foto">
+    <div class="media-lightbox-frame">
+        <button type="button" id="mediaLightboxClose" class="media-lightbox-close" aria-label="Tutup">&times;</button>
+        <img id="mediaLightboxImg" src="" alt="Pratinjau foto" class="media-lightbox-img">
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
 <?php if ($chatActive): ?>
 <script>
 (function () {
-    var box        = document.getElementById('chatMessages');
-    var form       = document.getElementById('chatForm');
-    var input      = document.getElementById('chatInput');
-    var sendBtn    = document.getElementById('chatSendBtn');
-    var errAlert   = document.getElementById('chatErrorAlert');
+    var box          = document.getElementById('chatMessages');
+    var form         = document.getElementById('chatForm');
+    var input        = document.getElementById('chatInput');
+    var sendBtn      = document.getElementById('chatSendBtn');
+    var errAlert     = document.getElementById('chatErrorAlert');
+    var mediaInput   = document.getElementById('chatMediaInput');
+    var mediaBtn     = document.getElementById('chatMediaBtn');
+    var mediaPreview = document.getElementById('chatMediaPreview');
+    var mediaThumb   = document.getElementById('chatMediaThumb');
+    var mediaName    = document.getElementById('chatMediaName');
+    var mediaClear   = document.getElementById('chatMediaClear');
+    var gpsBtn       = document.getElementById('sharelocGpsBtn');
+    var locStatus    = document.getElementById('sharelocStatus');
+    var locModalEl   = document.getElementById('sharelocModal');
+
     var claimId    = <?= (int) $claimId ?>;
     var csrfToken  = <?= json_encode(generateCsrfToken()) ?>;
     var apiUrl     = <?= json_encode(base_url('claims/pesan_api.php')) ?>;
@@ -997,6 +1229,8 @@ $quickReplies = [
     var isFetching = false;
     var pollTimer  = null;
     var tempSeq    = 0;
+    var selectedFile = null;
+    var previewObjUrl = null;
 
     function scrollToBottom() {
         box.scrollTop = box.scrollHeight;
@@ -1017,6 +1251,16 @@ $quickReplies = [
         errAlert.classList.remove('d-none');
     }
 
+    function clearSelectedMedia() {
+        selectedFile = null;
+        mediaInput.value = '';
+        if (previewObjUrl) {
+            URL.revokeObjectURL(previewObjUrl);
+            previewObjUrl = null;
+        }
+        mediaPreview.classList.add('d-none');
+    }
+
     function buildBubbleRow(msg, isTemp) {
         var row = document.createElement('div');
         row.className = 'chat-bubble-row ' + (msg.is_mine ? 'is-mine' : 'is-other') + (isTemp ? ' is-sending' : '');
@@ -1026,7 +1270,47 @@ $quickReplies = [
 
         var bubble = document.createElement('div');
         bubble.className = 'chat-bubble';
-        bubble.textContent = msg.message;
+
+        if (msg.attachment_url) {
+            var aImg = document.createElement('a');
+            aImg.href = msg.attachment_url;
+            aImg.className = 'd-block js-media-lightbox' + ((msg.message || msg.latitude !== null && msg.latitude !== undefined) ? ' mb-2' : '');
+            var img = document.createElement('img');
+            img.src = msg.attachment_url;
+            img.alt = 'Lampiran foto';
+            img.className = 'chat-media-img';
+            aImg.appendChild(img);
+            bubble.appendChild(aImg);
+        }
+
+        if (msg.latitude !== null && msg.latitude !== undefined && msg.longitude !== null && msg.longitude !== undefined) {
+            var latNum = Number(msg.latitude);
+            var lngNum = Number(msg.longitude);
+            var aLoc = document.createElement('a');
+            aLoc.href = 'https://www.google.com/maps?q=' + encodeURIComponent(latNum + ',' + lngNum);
+            aLoc.target = '_blank';
+            aLoc.rel = 'noopener noreferrer';
+            aLoc.className = 'chat-loc-card' + (msg.message ? ' mb-2' : '');
+
+            var tDiv = document.createElement('div');
+            tDiv.className = 'chat-loc-title';
+            tDiv.textContent = '📍 ' + (msg.location_label || 'Lokasi Serah Terima');
+
+            var sDiv = document.createElement('div');
+            sDiv.className = 'chat-loc-sub';
+            sDiv.textContent = latNum.toFixed(5) + ', ' + lngNum.toFixed(5) + ' · Buka Google Maps ›';
+
+            aLoc.appendChild(tDiv);
+            aLoc.appendChild(sDiv);
+            bubble.appendChild(aLoc);
+        }
+
+        if (msg.message) {
+            var txtDiv = document.createElement('div');
+            txtDiv.className = 'chat-text';
+            txtDiv.textContent = msg.message;
+            bubble.appendChild(txtDiv);
+        }
 
         var meta = document.createElement('div');
         meta.className = 'chat-meta';
@@ -1099,53 +1383,74 @@ $quickReplies = [
                 data.messages.forEach(appendMessage);
             }
         })
-        .catch(function () {
-            // Abaikan sementara jika polling gagal sesaat
-        })
+        .catch(function () {})
         .finally(function () {
             isFetching = false;
             scheduleNextPoll();
         });
     }
 
-    function sendMessage() {
-        var text = input.value.trim();
-        if (!text) {
+    function sendPayload(opts) {
+        var text     = (opts.message || '').trim();
+        var file     = opts.file || null;
+        var lat      = (opts.latitude !== undefined && opts.latitude !== null) ? opts.latitude : null;
+        var lng      = (opts.longitude !== undefined && opts.longitude !== null) ? opts.longitude : null;
+        var locLabel = opts.location_label || null;
+
+        if (!text && !file && (lat === null || lng === null)) {
             input.focus();
             return;
         }
 
         showError('');
-
-        // Optimistic UI: langsung tampilkan pesan seketika
         var emptyState = document.getElementById('chatEmptyState');
         if (emptyState) emptyState.remove();
 
         tempSeq += 1;
-        var tempRow = buildBubbleRow({ is_mine: true, message: text }, true);
+        var tempUrl = file ? URL.createObjectURL(file) : null;
+        var tempRow = buildBubbleRow({
+            is_mine: true,
+            message: text,
+            attachment_url: tempUrl,
+            latitude: lat,
+            longitude: lng,
+            location_label: locLabel
+        }, true);
         tempRow.setAttribute('data-temp-id', String(tempSeq));
         box.appendChild(tempRow);
         scrollToBottom();
 
-        input.value = '';
-        autoResizeInput();
+        if (!opts.keepInput) {
+            input.value = '';
+            autoResizeInput();
+        }
+        if (file) {
+            clearSelectedMedia();
+        }
 
-        var bodyParams = new URLSearchParams();
-        bodyParams.append('csrf_token', csrfToken);
-        bodyParams.append('claim_id', String(claimId));
-        bodyParams.append('message', text);
+        var fd = new FormData();
+        fd.append('csrf_token', csrfToken);
+        fd.append('claim_id', String(claimId));
+        fd.append('message', text);
+        if (file) {
+            fd.append('media', file);
+        }
+        if (lat !== null && lng !== null) {
+            fd.append('latitude', String(lat));
+            fd.append('longitude', String(lng));
+            fd.append('location_label', locLabel || 'Lokasi Serah Terima');
+        }
 
+        sendBtn.disabled = true;
         fetch(apiUrl, {
             method: 'POST',
             credentials: 'same-origin',
-            headers: {
-                'Accept': 'application/json',
-                'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'
-            },
-            body: bodyParams.toString()
+            headers: { 'Accept': 'application/json' },
+            body: fd
         })
         .then(parseJsonResponse)
         .then(function (data) {
+            if (tempUrl) URL.revokeObjectURL(tempUrl);
             if (data.message && data.message.id) {
                 var confirmed = buildBubbleRow(data.message, false);
                 if (tempRow.parentNode) {
@@ -1162,14 +1467,100 @@ $quickReplies = [
             }
         })
         .catch(function (err) {
+            if (tempUrl) URL.revokeObjectURL(tempUrl);
             if (tempRow.parentNode) tempRow.remove();
-            if (!input.value.trim()) {
+            if (text && !input.value.trim()) {
                 input.value = text;
                 autoResizeInput();
             }
             showError(err && err.message ? err.message : 'Gagal mengirim pesan. Coba lagi.');
+        })
+        .finally(function () {
+            sendBtn.disabled = false;
         });
     }
+
+    function closeSharelocModal() {
+        if (locModalEl && typeof bootstrap !== 'undefined') {
+            var inst = bootstrap.Modal.getInstance(locModalEl);
+            if (inst) inst.hide();
+        }
+    }
+
+    mediaBtn.addEventListener('click', function () {
+        mediaInput.click();
+    });
+
+    mediaInput.addEventListener('change', function () {
+        var f = mediaInput.files && mediaInput.files[0];
+        if (!f) {
+            clearSelectedMedia();
+            return;
+        }
+        if (f.size > 5 * 1024 * 1024) {
+            showError('Ukuran gambar maksimal 5 MB.');
+            clearSelectedMedia();
+            return;
+        }
+        showError('');
+        selectedFile = f;
+        if (previewObjUrl) URL.revokeObjectURL(previewObjUrl);
+        previewObjUrl = URL.createObjectURL(f);
+        mediaThumb.src = previewObjUrl;
+        mediaName.textContent = f.name;
+        mediaPreview.classList.remove('d-none');
+        input.focus();
+    });
+
+    mediaClear.addEventListener('click', clearSelectedMedia);
+
+    if (gpsBtn) {
+        gpsBtn.addEventListener('click', function () {
+            locStatus.classList.add('d-none');
+            if (!navigator.geolocation) {
+                locStatus.textContent = 'Browser tidak mendukung GPS. Pilih titik lokasi kampus di bawah.';
+                locStatus.classList.remove('d-none');
+                return;
+            }
+            gpsBtn.disabled = true;
+            var origHtml = gpsBtn.innerHTML;
+            gpsBtn.textContent = 'Mengambil koordinat GPS...';
+            navigator.geolocation.getCurrentPosition(
+                function (pos) {
+                    gpsBtn.disabled = false;
+                    gpsBtn.innerHTML = origHtml;
+                    closeSharelocModal();
+                    sendPayload({
+                        message: '',
+                        latitude: pos.coords.latitude,
+                        longitude: pos.coords.longitude,
+                        location_label: 'Lokasi Saya Saat Ini',
+                        keepInput: true
+                    });
+                },
+                function () {
+                    gpsBtn.disabled = false;
+                    gpsBtn.innerHTML = origHtml;
+                    locStatus.textContent = 'Izin GPS ditolak atau gagal. Silakan pilih titik serah terima kampus di bawah.';
+                    locStatus.classList.remove('d-none');
+                },
+                { enableHighAccuracy: true, timeout: 10000 }
+            );
+        });
+    }
+
+    document.querySelectorAll('.js-preset-loc').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            closeSharelocModal();
+            sendPayload({
+                message: '',
+                latitude: parseFloat(btn.getAttribute('data-lat')),
+                longitude: parseFloat(btn.getAttribute('data-lng')),
+                location_label: btn.getAttribute('data-label') || 'Titik Serah Terima',
+                keepInput: true
+            });
+        });
+    });
 
     document.querySelectorAll('.js-quick-reply').forEach(function (btn) {
         btn.addEventListener('click', function () {
@@ -1184,13 +1575,13 @@ $quickReplies = [
     input.addEventListener('keydown', function (e) {
         if (window.innerWidth >= 768 && e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
-            sendMessage();
+            sendPayload({ message: input.value, file: selectedFile });
         }
     });
 
     form.addEventListener('submit', function (e) {
         e.preventDefault();
-        sendMessage();
+        sendPayload({ message: input.value, file: selectedFile });
     });
 
     document.addEventListener('visibilitychange', function () {
@@ -1199,6 +1590,38 @@ $quickReplies = [
         } else if (pollTimer) {
             clearTimeout(pollTimer);
         }
+    });
+
+    // Lightbox Overlay saat foto diklik
+    var lb      = document.getElementById('mediaLightbox');
+    var lbImg   = document.getElementById('mediaLightboxImg');
+    var lbClose = document.getElementById('mediaLightboxClose');
+
+    function openLightbox(src) {
+        if (!lb || !lbImg || !src) return;
+        lbImg.src = src;
+        lb.classList.add('is-open');
+    }
+    function closeLightbox() {
+        if (!lb) return;
+        lb.classList.remove('is-open');
+        if (lbImg) lbImg.src = '';
+    }
+
+    box.addEventListener('click', function (e) {
+        var link = e.target.closest('.js-media-lightbox');
+        if (!link) return;
+        e.preventDefault();
+        openLightbox(link.getAttribute('href'));
+    });
+    if (lbClose) lbClose.addEventListener('click', closeLightbox);
+    if (lb) {
+        lb.addEventListener('click', function (e) {
+            if (e.target === lb) closeLightbox();
+        });
+    }
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closeLightbox();
     });
 
     scrollToBottom();

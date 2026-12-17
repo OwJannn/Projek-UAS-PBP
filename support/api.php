@@ -1,6 +1,7 @@
 <?php
 ob_start();
 require_once __DIR__ . '/../includes/init.php';
+require_once __DIR__ . '/../includes/chat_upload_helper.php';
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/ai_service.php';
 
@@ -46,13 +47,16 @@ function formatSupportMessageRow(array $row, int $currentUserId, bool $viewerIsA
         $isMine     = (!$viewerIsAdmin && $senderId === $currentUserId);
     }
 
+    $attachmentUrl = !empty($row['attachment']) ? base_url('uploads/' . ltrim((string) $row['attachment'], '/')) : null;
+
     return [
-        'id'          => (int) $row['id'],
-        'sender_type' => $senderType,
-        'sender_name' => $senderName,
-        'is_mine'     => $isMine,
-        'message'     => (string) $row['message'],
-        'time_label'  => date('d/m H:i', strtotime($row['created_at'])),
+        'id'             => (int) $row['id'],
+        'sender_type'    => $senderType,
+        'sender_name'    => $senderName,
+        'is_mine'        => $isMine,
+        'message'        => (string) ($row['message'] ?? ''),
+        'attachment_url' => $attachmentUrl,
+        'time_label'     => date('d/m H:i', strtotime($row['created_at'])),
     ];
 }
 
@@ -194,19 +198,29 @@ try {
         }
 
         $message = trim((string) ($_POST['message'] ?? ''));
-        if ($message === '') {
-            sendSupportJson(['ok' => false, 'error' => 'Pesan tidak boleh kosong.'], 422);
-        }
         $len = function_exists('mb_strlen') ? mb_strlen($message) : strlen($message);
         if ($len > 1000) {
             sendSupportJson(['ok' => false, 'error' => 'Pesan maksimal 1000 karakter.'], 422);
         }
 
+        $attachmentPath = null;
+        if (!empty($_FILES['media'])) {
+            $uploadRes = handleChatMediaUpload($_FILES['media'], 'support');
+            if (!$uploadRes['ok']) {
+                sendSupportJson(['ok' => false, 'error' => $uploadRes['error'] ?? 'Gagal mengunggah gambar.'], 422);
+            }
+            $attachmentPath = $uploadRes['path'] ?? null;
+        }
+
+        if ($message === '' && $attachmentPath === null) {
+            sendSupportJson(['ok' => false, 'error' => 'Kirim minimal pesan teks atau gambar.'], 422);
+        }
+
         $senderType = $actingAsAdmin ? 'admin' : 'user';
         $ins = $pdo->prepare(
-            "INSERT INTO support_messages (ticket_id, sender_type, sender_id, message) VALUES (?, ?, ?, ?)"
+            "INSERT INTO support_messages (ticket_id, sender_type, sender_id, message, attachment) VALUES (?, ?, ?, ?, ?)"
         );
-        $ins->execute([$ticketId, $senderType, $currentUserId, $message]);
+        $ins->execute([$ticketId, $senderType, $currentUserId, $message, $attachmentPath]);
         $newMsgId = (int) $pdo->lastInsertId();
 
         $newStatus = $ticket['status'];
@@ -222,7 +236,7 @@ try {
         }
 
         $fetch = $pdo->prepare(
-            "SELECT sm.id, sm.sender_type, sm.sender_id, sm.message, sm.created_at, u.nama AS sender_name
+            "SELECT sm.id, sm.sender_type, sm.sender_id, sm.message, sm.attachment, sm.created_at, u.nama AS sender_name
              FROM support_messages sm
              LEFT JOIN users u ON u.id = sm.sender_id
              WHERE sm.id = ? LIMIT 1"
@@ -244,8 +258,13 @@ try {
             $histStmt->execute([$ticketId]);
             $history = array_reverse($histStmt->fetchAll());
 
-            $aiRes = generateSupportAiReply($ticket['category'], $ticket['subject'], $history, $message);
-            $suggestHuman = !empty($aiRes['suggest_human']);
+            $promptMessage = $message !== '' ? $message : '[Pengguna melampirkan gambar/screenshot bukti]';
+            if ($attachmentPath !== null && $message !== '') {
+                $promptMessage .= "\n[Catatan sistem: Pengguna juga melampirkan sebuah gambar/screenshot.]";
+            }
+
+            $aiRes = generateSupportAiReply($ticket['category'], $ticket['subject'], $history, $promptMessage);
+            $suggestHuman = !empty($aiRes['suggest_human']) || ($attachmentPath !== null);
 
             $aiIns = $pdo->prepare(
                 "INSERT INTO support_messages (ticket_id, sender_type, sender_id, message) VALUES (?, 'ai', NULL, ?)"
@@ -259,6 +278,7 @@ try {
                 'sender_id'   => null,
                 'sender_name' => 'CS AI',
                 'message'     => $aiRes['reply'],
+                'attachment'  => null,
                 'created_at'  => date('Y-m-d H:i:s'),
             ];
             $outMessages[] = formatSupportMessageRow($aiRow, $currentUserId, false);
@@ -293,7 +313,7 @@ try {
     }
 
     $msgStmt = $pdo->prepare(
-        "SELECT sm.id, sm.sender_type, sm.sender_id, sm.message, sm.created_at, u.nama AS sender_name
+        "SELECT sm.id, sm.sender_type, sm.sender_id, sm.message, sm.attachment, sm.created_at, u.nama AS sender_name
          FROM support_messages sm
          LEFT JOIN users u ON u.id = sm.sender_id
          WHERE sm.ticket_id = ? AND sm.id > ?
