@@ -103,9 +103,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Hitung ringkasan aktivitas user dari tabel items & claims
-$totalItems  = 0;
-$totalClaims = 0;
+// Hitung ringkasan aktivitas user & ambil daftar laporan milik user
+$totalItems      = 0;
+$totalClaims     = 0;
+$myItems         = [];
+$profileUnread   = 0;
 try {
     $qItems = $pdo->prepare("SELECT COUNT(*) FROM items WHERE user_id = :id");
     $qItems->execute([':id' => $userId]);
@@ -114,9 +116,41 @@ try {
     $qClaims = $pdo->prepare("SELECT COUNT(*) FROM claims WHERE user_id = :id");
     $qClaims->execute([':id' => $userId]);
     $totalClaims = (int) $qClaims->fetchColumn();
+
+    $qMyItems = $pdo->prepare(
+        "SELECT i.id, i.type, i.title, i.status, i.photo, i.created_at,
+                l.name AS location_name
+         FROM items i
+         LEFT JOIN locations l ON l.id = i.location_id
+         WHERE i.user_id = :id
+         ORDER BY i.created_at DESC
+         LIMIT 20"
+    );
+    $qMyItems->execute([':id' => $userId]);
+    $myItems = $qMyItems->fetchAll(PDO::FETCH_ASSOC);
+
+    $qUnread = $pdo->prepare(
+        "SELECT COUNT(*)
+         FROM claim_messages cm
+         JOIN claims c ON c.id = cm.claim_id
+         JOIN items i ON i.id = c.item_id
+         WHERE c.status = 'approved'
+           AND cm.is_read = 0
+           AND cm.sender_id != :uid1
+           AND (c.user_id = :uid2 OR i.user_id = :uid3)"
+    );
+    $qUnread->execute([':uid1' => $userId, ':uid2' => $userId, ':uid3' => $userId]);
+    $profileUnread = (int) $qUnread->fetchColumn();
 } catch (PDOException $e) {
-    // Tetap aman jika kolom relasi berbeda
+    // Tetap aman jika tabel belum lengkap
 }
+
+$myItemStatuses = [
+    'open'          => ['Tersedia', 'success'],
+    'claim_pending' => ['Menunggu Verifikasi', 'warning'],
+    'returned'      => ['Dikembalikan', 'primary'],
+    'closed'        => ['Selesai', 'secondary'],
+];
 
 $initial = function_exists('mb_substr')
     ? mb_strtoupper(mb_substr($user['nama'], 0, 1))
@@ -168,6 +202,12 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
 
                 <div class="d-grid gap-2 mt-auto">
+                    <a href="<?= e(base_url('claims/pesan.php')) ?>" class="btn btn-primary d-flex align-items-center justify-content-center gap-2">
+                        <span>Chat Serah Terima</span>
+                        <?php if ($profileUnread > 0): ?>
+                            <span class="badge bg-danger"><?= $profileUnread ?></span>
+                        <?php endif; ?>
+                    </a>
                     <a href="<?= e(base_url('claims/my_claims.php')) ?>" class="btn btn-mist-soft">
                         Klaim Saya
                         <?php if ($totalClaims > 0): ?>
@@ -182,8 +222,63 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
     </div>
 
-    <!-- Form Edit Profil & Ganti Password -->
+    <!-- Daftar Laporan Saya, Edit Profil & Ganti Password -->
     <div class="col-12 col-lg-8 d-flex flex-column gap-4">
+        <!-- Daftar Laporan Barang Saya -->
+        <div class="card">
+            <div class="card-body p-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div>
+                        <h2 class="h6 fw-bold mb-0">Laporan Saya</h2>
+                        <p class="text-muted small mb-0">Daftar barang hilang &amp; temuan yang pernah kamu laporkan.</p>
+                    </div>
+                    <a href="<?= e(base_url('items/create.php')) ?>" class="btn btn-primary btn-sm">+ Lapor Barang</a>
+                </div>
+
+                <?php if (empty($myItems)): ?>
+                    <div class="soft-panel p-4 text-center text-muted small">
+                        Kamu belum membuat laporan barang.
+                    </div>
+                <?php else: ?>
+                    <div class="d-flex flex-column gap-2">
+                        <?php foreach ($myItems as $mi): ?>
+                            <?php [$miStatusLabel, $miStatusColor] = $myItemStatuses[$mi['status']] ?? [$mi['status'], 'secondary']; ?>
+                            <div class="soft-panel p-3 d-flex flex-wrap align-items-center gap-3">
+                                <?php if (!empty($mi['photo'])): ?>
+                                    <img src="<?= e(base_url('uploads/' . $mi['photo'])) ?>"
+                                         alt="<?= e($mi['title']) ?>"
+                                         style="width: 52px; height: 52px; object-fit: cover; border-radius: 0.75rem; flex-shrink: 0;">
+                                <?php else: ?>
+                                    <div class="d-flex align-items-center justify-content-center text-muted small fw-semibold"
+                                         style="width: 52px; height: 52px; border-radius: 0.75rem; background: var(--mist-grey); flex-shrink: 0; font-size: 0.7rem;">
+                                        Foto
+                                    </div>
+                                <?php endif; ?>
+
+                                <div class="flex-grow-1 min-w-0">
+                                    <div class="d-flex flex-wrap align-items-center gap-1 mb-1">
+                                        <span class="badge <?= $mi['type'] === 'lost' ? 'bg-danger' : 'bg-success' ?>">
+                                            <?= $mi['type'] === 'lost' ? 'Hilang' : 'Ditemukan' ?>
+                                        </span>
+                                        <span class="badge bg-<?= e($miStatusColor) ?>"><?= e($miStatusLabel) ?></span>
+                                    </div>
+                                    <div class="fw-semibold text-truncate"><?= e($mi['title']) ?></div>
+                                    <div class="small text-muted text-truncate">
+                                        <?= e($mi['location_name'] ?? '-') ?> &middot; <?= e(date('d/m/Y', strtotime($mi['created_at']))) ?>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex gap-2 ms-auto">
+                                    <a href="<?= e(base_url('items/detail.php?id=' . (int) $mi['id'])) ?>" class="btn btn-mist-soft btn-sm">Detail</a>
+                                    <a href="<?= e(base_url('items/edit.php?id=' . (int) $mi['id'])) ?>" class="btn btn-outline-secondary btn-sm">Edit</a>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+
         <!-- Form 1: Edit Biodata -->
         <div class="card">
             <div class="card-body p-4">

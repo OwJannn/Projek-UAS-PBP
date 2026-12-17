@@ -262,3 +262,47 @@ function verifyOtpCode(PDO $pdo, string $email, string $purpose, string $inputCo
 
     return ['ok' => true, 'payload' => $payload, 'error' => null];
 }
+
+function sendNotificationEmail(
+    string $toEmail,
+    string $toName,
+    string $subject,
+    string $heading,
+    string $messageHtml,
+    ?string $ctaLabel = null,
+    ?string $ctaUrl = null
+): void {
+    $toEmail = trim($toEmail);
+    if ($toEmail === '' || !filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
+        return;
+    }
+
+    $safeName    = htmlspecialchars($toName !== '' ? $toName : 'Pengguna', ENT_QUOTES, 'UTF-8');
+    $safeHeading = htmlspecialchars($heading, ENT_QUOTES, 'UTF-8');
+
+    $ctaBlock = '';
+    if ($ctaLabel && $ctaUrl) {
+        $safeCtaLabel = htmlspecialchars($ctaLabel, ENT_QUOTES, 'UTF-8');
+        $safeCtaUrl   = htmlspecialchars($ctaUrl, ENT_QUOTES, 'UTF-8');
+        $ctaBlock     = '<div style="margin:20px 0 8px;">'
+            . '<a href="' . $safeCtaUrl . '" style="display:inline-block;background:#4E7AD1;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;padding:11px 22px;border-radius:999px;">'
+            . $safeCtaLabel . '</a></div>';
+    }
+
+    $html = '<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#F5F7FB;font-family:Segoe UI,Arial,sans-serif;color:#3E4362;">'
+        . '<div style="max-width:480px;margin:0 auto;background:#FFFFFF;border-radius:16px;padding:28px;box-shadow:0 8px 24px rgba(62,67,98,0.08);">'
+        . '<div style="font-size:18px;font-weight:700;margin-bottom:4px;color:#3E4362;">Lost &amp; Found Kampus</div>'
+        . '<div style="font-size:12px;color:#6C7393;margin-bottom:18px;">Universitas Negeri Surabaya</div>'
+        . '<h2 style="margin:0 0 12px;font-size:16px;color:#252C48;">' . $safeHeading . '</h2>'
+        . '<p style="margin:0 0 12px;font-size:14px;">Halo <strong>' . $safeName . '</strong>,</p>'
+        . '<div style="font-size:14px;line-height:1.65;color:#3E4362;">' . $messageHtml . '</div>'
+        . $ctaBlock
+        . '<p style="margin:18px 0 0;font-size:12px;color:#939AB3;">Email otomatis dari sistem Lost &amp; Found Kampus.</p>'
+        . '</div></body></html>';
+
+    try {
+        sendEmailViaBrevo($toEmail, $toName, $subject, $html);
+    } catch (Throwable $e) {
+        // Jangan gagalkan alur utama jika layanan email sedang bermasalah
+    }
+}

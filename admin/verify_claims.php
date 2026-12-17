@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/init.php';
+require_once __DIR__ . '/../includes/otp_service.php';
 wajibAdmin();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -69,6 +70,62 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $pdo->commit();
+
+        // Kirim notifikasi email otomatis ke pengklaim (dan pelapor jika disetujui)
+        try {
+            $infoStmt = $pdo->prepare(
+                "SELECT i.title AS item_title,
+                        claimer.nama AS claimer_name, claimer.email AS claimer_email,
+                        reporter.nama AS reporter_name, reporter.email AS reporter_email
+                 FROM claims c
+                 JOIN items i ON i.id = c.item_id
+                 JOIN users claimer ON claimer.id = c.user_id
+                 JOIN users reporter ON reporter.id = i.user_id
+                 WHERE c.id = ? LIMIT 1"
+            );
+            $infoStmt->execute([$claimId]);
+            $mailInfo = $infoStmt->fetch();
+            if ($mailInfo) {
+                $safeTitle = htmlspecialchars((string) $mailInfo['item_title'], ENT_QUOTES, 'UTF-8');
+                $chatLink  = public_url('claims/pesan.php?claim_id=' . (int) $claimId);
+
+                if ($action === 'approve') {
+                    sendNotificationEmail(
+                        (string) $mailInfo['claimer_email'],
+                        (string) $mailInfo['claimer_name'],
+                        'Klaim Disetujui: ' . (string) $mailInfo['item_title'],
+                        'Klaim Barangmu Disetujui Admin',
+                        '<p style="margin:0 0 10px;">Klaim kamu untuk barang <strong>' . $safeTitle . '</strong> telah <strong>disetujui</strong> oleh admin.</p>'
+                        . '<p style="margin:0;">Silakan buka Chat Serah Terima untuk janjian waktu dan lokasi penyerahan barang bersama pelapor.</p>',
+                        'Buka Chat Serah Terima',
+                        $chatLink
+                    );
+                    sendNotificationEmail(
+                        (string) $mailInfo['reporter_email'],
+                        (string) $mailInfo['reporter_name'],
+                        'Klaim Disetujui: ' . (string) $mailInfo['item_title'],
+                        'Klaim Laporan Barangmu Disetujui',
+                        '<p style="margin:0 0 10px;">Klaim dari <strong>' . htmlspecialchars((string) $mailInfo['claimer_name'], ENT_QUOTES, 'UTF-8') . '</strong> untuk barang <strong>' . $safeTitle . '</strong> telah diverifikasi &amp; disetujui admin.</p>'
+                        . '<p style="margin:0;">Silakan buka Chat Serah Terima untuk mengatur penyerahan barang.</p>',
+                        'Buka Chat Serah Terima',
+                        $chatLink
+                    );
+                } else {
+                    sendNotificationEmail(
+                        (string) $mailInfo['claimer_email'],
+                        (string) $mailInfo['claimer_name'],
+                        'Status Klaim: ' . (string) $mailInfo['item_title'],
+                        'Klaim Belum Dapat Disetujui',
+                        '<p style="margin:0 0 10px;">Mohon maaf, klaim kamu untuk barang <strong>' . $safeTitle . '</strong> belum dapat disetujui karena jawaban verifikasi belum sesuai.</p>'
+                        . '<p style="margin:0;">Kamu bisa melihat riwayat klaim atau mencari laporan barang lain yang sesuai.</p>',
+                        'Lihat Klaim Saya',
+                        public_url('claims/my_claims.php')
+                    );
+                }
+            }
+        } catch (Throwable $mailEx) {
+            // Abaikan error email
+        }
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
