@@ -261,11 +261,20 @@ include __DIR__ . '/_nav.php';
                                 </button>
                             </form>
                         </div>
-                    <?php elseif (!empty($claim['reviewer_name'])): ?>
-                        <div class="small text-muted">
-                            Diverifikasi oleh <strong><?= e($claim['reviewer_name']) ?></strong>
-                            <?php if (!empty($claim['reviewed_at'])): ?>
-                                pada <?= e(date('d/m/Y H:i', strtotime($claim['reviewed_at']))) ?>
+                    <?php else: ?>
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div class="small text-muted">
+                                <?php if (!empty($claim['reviewer_name'])): ?>
+                                    Diverifikasi oleh <strong><?= e($claim['reviewer_name']) ?></strong>
+                                    <?php if (!empty($claim['reviewed_at'])): ?>
+                                        pada <?= e(date('d/m/Y H:i', strtotime($claim['reviewed_at']))) ?>
+                                    <?php endif; ?>
+                                <?php endif; ?>
+                            </div>
+                            <?php if ($claim['claim_status'] === 'approved'): ?>
+                                <a href="<?= e(base_url('claims/chat.php?claim_id=' . $cid)) ?>" class="btn btn-mist-soft btn-sm">
+                                    Buka Chat Serah Terima
+                                </a>
                             <?php endif; ?>
                         </div>
                     <?php endif; ?>

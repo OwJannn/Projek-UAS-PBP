@@ -11,10 +11,32 @@ $isHome      = (substr($currentPath, -10) === '/index.php'
                 && strpos($currentPath, '/claims/') === false);
 $isItems     = (strpos($currentPath, '/items/index.php') !== false || strpos($currentPath, '/items/detail.php') !== false || strpos($currentPath, '/claims/matching.php') !== false);
 $isCreate    = (strpos($currentPath, '/items/create.php') !== false);
-$isAccount   = (strpos($currentPath, '/auth/profile.php') !== false || strpos($currentPath, '/claims/my_claims.php') !== false);
+$isAccount   = (strpos($currentPath, '/auth/profile.php') !== false);
+$isMyClaims  = (strpos($currentPath, '/claims/my_claims.php') !== false || strpos($currentPath, '/claims/chat.php') !== false);
 $isAdminPage = (strpos($currentPath, '/admin/') !== false);
 $isLogin     = (strpos($currentPath, '/auth/login.php') !== false);
 $isRegister  = (strpos($currentPath, '/auth/register.php') !== false);
+
+$unreadChatCount = 0;
+if ($isLoggedIn && isset($pdo)) {
+    try {
+        $ucStmt = $pdo->prepare(
+            "SELECT COUNT(*)
+             FROM claim_messages cm
+             JOIN claims c ON c.id = cm.claim_id
+             JOIN items i ON i.id = c.item_id
+             WHERE c.status = 'approved'
+               AND cm.is_read = 0
+               AND cm.sender_id != ?
+               AND (c.user_id = ? OR i.user_id = ?)"
+        );
+        $uid = (int) $_SESSION['user_id'];
+        $ucStmt->execute([$uid, $uid, $uid]);
+        $unreadChatCount = (int) $ucStmt->fetchColumn();
+    } catch (Throwable $e) {
+        $unreadChatCount = 0;
+    }
+}
 ?>
 
 <!-- Sidebar Desktop (>= 992px, default hidden) -->
@@ -39,6 +61,13 @@ $isRegister  = (strpos($currentPath, '/auth/register.php') !== false);
             <a class="sidebar-link <?= $isCreate ? 'active' : '' ?>" href="<?= e(base_url('items/create.php')) ?>">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
                 <span>Lapor Barang</span>
+            </a>
+            <a class="sidebar-link <?= $isMyClaims ? 'active' : '' ?>" href="<?= e(base_url('claims/my_claims.php')) ?>">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                <span>Klaim &amp; Chat</span>
+                <?php if ($unreadChatCount > 0): ?>
+                    <span class="badge bg-danger ms-auto"><?= $unreadChatCount ?></span>
+                <?php endif; ?>
             </a>
             <a class="sidebar-link <?= $isAccount ? 'active' : '' ?>" href="<?= e(base_url('auth/profile.php')) ?>">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6"/></svg>
