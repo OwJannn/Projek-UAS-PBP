@@ -13,6 +13,7 @@ $isItems     = (strpos($currentPath, '/items/index.php') !== false || strpos($cu
 $isCreate    = (strpos($currentPath, '/items/create.php') !== false);
 $isAccount   = (strpos($currentPath, '/auth/profile.php') !== false);
 $isMyClaims  = (strpos($currentPath, '/claims/my_claims.php') !== false || strpos($currentPath, '/claims/pesan.php') !== false);
+$isSupport   = (strpos($currentPath, '/support/') !== false);
 $isAdminPage = (strpos($currentPath, '/admin/') !== false);
 $isLogin     = (strpos($currentPath, '/auth/login.php') !== false);
 $isRegister  = (strpos($currentPath, '/auth/register.php') !== false);
@@ -62,12 +63,16 @@ if ($isLoggedIn && isset($pdo)) {
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
                 <span>Lapor Barang</span>
             </a>
-            <a class="sidebar-link <?= $isMyClaims ? 'active' : '' ?>" href="<?= e(base_url('claims/my_claims.php')) ?>">
+            <a class="sidebar-link <?= $isMyClaims ? 'active' : '' ?>" href="<?= e(base_url('claims/pesan.php')) ?>">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                <span>Klaim &amp; Chat</span>
+                <span>Chat Serah Terima</span>
                 <?php if ($unreadChatCount > 0): ?>
                     <span class="badge bg-danger ms-auto"><?= $unreadChatCount ?></span>
                 <?php endif; ?>
+            </a>
+            <a class="sidebar-link <?= $isSupport ? 'active' : '' ?>" href="<?= e(base_url('support/index.php')) ?>">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <span>Bantuan CS</span>
             </a>
             <a class="sidebar-link <?= $isAccount ? 'active' : '' ?>" href="<?= e(base_url('auth/profile.php')) ?>">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6"/></svg>
