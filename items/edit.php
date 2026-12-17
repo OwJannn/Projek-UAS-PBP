@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/init.php';
 require_once __DIR__ . '/../includes/upload_helper.php';
+require_once __DIR__ . '/../includes/location_helper.php';
 wajibLogin();
 
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
@@ -9,7 +10,12 @@ if (!$id) {
     die('ID barang tidak valid.');
 }
 
-$stmt = $pdo->prepare('SELECT * FROM items WHERE id = ?');
+$stmt = $pdo->prepare(
+    'SELECT i.*, l.name AS location_name
+     FROM items i
+     JOIN locations l ON l.id = i.location_id
+     WHERE i.id = ?'
+);
 $stmt->execute([$id]);
 $item = $stmt->fetch();
 
@@ -26,9 +32,8 @@ if (!$isOwnerOrAdmin) {
     die('Akses ditolak: Anda tidak berhak mengubah postingan ini.');
 }
 
-// Ambil master kategori, lokasi, dan 2 pertanyaan verifikasi barang ini
+// Ambil master kategori dan 2 pertanyaan verifikasi barang ini
 $categories = $pdo->query('SELECT id, name FROM categories ORDER BY name ASC')->fetchAll();
-$locations  = $pdo->query('SELECT id, name FROM locations ORDER BY name ASC')->fetchAll();
 
 $vqStmt = $pdo->prepare(
     'SELECT id, question, answer FROM verification_questions WHERE item_id = ? ORDER BY id ASC'
@@ -54,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $type         = $_POST['type'] ?? '';
     $status       = $_POST['status'] ?? '';
     $categoryId   = filter_input(INPUT_POST, 'category_id', FILTER_VALIDATE_INT);
-    $locationId   = filter_input(INPUT_POST, 'location_id', FILTER_VALIDATE_INT);
+    $locationName = normalizeLocationName((string) ($_POST['location_name'] ?? ''));
     $description  = trim($_POST['description'] ?? '');
     $secretDetail = trim($_POST['secret_detail'] ?? '');
     $removePhoto  = !empty($_POST['remove_photo']);
@@ -73,9 +78,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!in_array($status, $allowedStatus, true)) {
         $errors[] = 'Status barang tidak valid.';
     }
-    if (!$categoryId || !$locationId) {
-        $errors[] = 'Kategori dan lokasi wajib dipilih.';
+    if (!$categoryId) {
+        $errors[] = 'Kategori wajib dipilih.';
     }
+    if ($locationName === '' || mb_strlen($locationName) > 100) {
+        $errors[] = 'Lokasi wajib diisi (maksimal 100 karakter).';
+    }
+    [$latitude, $longitude] = parseMapCoordinates($_POST['latitude'] ?? '', $_POST['longitude'] ?? '', $errors);
     if ($description === '') {
         $errors[] = 'Deskripsi publik wajib diisi.';
     }
@@ -91,18 +100,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    // Pastikan kategori dan lokasi benar-benar ada di database
+    // Pastikan kategori benar-benar ada di database
     if (empty($errors)) {
         $cekCat = $pdo->prepare('SELECT id FROM categories WHERE id = ?');
         $cekCat->execute([$categoryId]);
         if (!$cekCat->fetch()) {
             $errors[] = 'Kategori tidak ditemukan.';
-        }
-
-        $cekLoc = $pdo->prepare('SELECT id FROM locations WHERE id = ?');
-        $cekLoc->execute([$locationId]);
-        if (!$cekLoc->fetch()) {
-            $errors[] = 'Lokasi tidak ditemukan.';
         }
     }
 
@@ -125,16 +128,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($errors)) {
         try {
             $pdo->beginTransaction();
+            $locationId = resolveLocationId($pdo, $locationName);
 
             $upd = $pdo->prepare(
                 'UPDATE items
-                 SET category_id = ?, location_id = ?, type = ?, title = ?,
+                 SET category_id = ?, location_id = ?, latitude = ?, longitude = ?, type = ?, title = ?,
                      description = ?, secret_detail = ?, photo = ?, status = ?
                  WHERE id = ?'
             );
             $upd->execute([
                 $categoryId,
                 $locationId,
+                $latitude,
+                $longitude,
                 $type,
                 $title,
                 $description,
@@ -246,17 +252,18 @@ include __DIR__ . '/../includes/header.php';
                             </select>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">Lokasi Kampus <span class="text-danger">*</span></label>
-                            <?php $curLoc = (string) ($_POST['location_id'] ?? $item['location_id']); ?>
-                            <select name="location_id" class="form-select" required>
-                                <?php foreach ($locations as $loc): ?>
-                                    <option value="<?= (int) $loc['id'] ?>" <?= $curLoc === (string) $loc['id'] ? 'selected' : '' ?>>
-                                        <?= e($loc['name']) ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
+                            <label class="form-label">Lokasi Kejadian <span class="text-danger">*</span></label>
+                            <input type="text" name="location_name" class="form-control" maxlength="100"
+                                   placeholder="Contoh: Perpustakaan Lt. 2 / Parkiran Gedung A"
+                                   value="<?= e($_POST['location_name'] ?? $item['location_name']) ?>" required>
                         </div>
                     </div>
+
+                    <?php
+                    $mapLat = $_POST['latitude'] ?? $item['latitude'];
+                    $mapLng = $_POST['longitude'] ?? $item['longitude'];
+                    include __DIR__ . '/../includes/components/location_map_picker.php';
+                    ?>
 
                     <div class="mb-3">
                         <label class="form-label">Deskripsi Publik <span class="text-danger">*</span></label>
