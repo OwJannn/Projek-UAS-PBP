@@ -353,6 +353,12 @@ body.has-full-hero .serene-topbar-wrap {
     padding-bottom: 0;
 }
 
+body.has-full-hero .serene-topbar-wrap::before {
+    left: -50vw;
+    width: 200vw;
+    transform: none;
+}
+
 body.has-full-hero .serene-topbar {
     position: relative;
     top: 1rem;

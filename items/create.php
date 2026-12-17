@@ -10,9 +10,22 @@ $categories = $pdo->query("SELECT id, name FROM categories ORDER BY name ASC")->
 $locations  = $pdo->query("SELECT id, name FROM locations ORDER BY name ASC")->fetchAll();
  
 $errors = [];
- 
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verifyCsrfToken();
+
+    // Cegah double-submit / upload ganda dari klik 2x atau retry jaringan
+    $postedToken  = (string) ($_POST['submit_token'] ?? '');
+    $sessionToken = (string) ($_SESSION['create_item_token'] ?? '');
+    if ($postedToken === '' || $sessionToken === '' || !hash_equals($sessionToken, $postedToken)) {
+        $lastId = (int) ($_SESSION['last_created_item_id'] ?? 0);
+        if ($lastId > 0) {
+            header('Location: ' . base_url('items/detail.php?id=' . $lastId));
+        } else {
+            header('Location: ' . base_url('items/index.php'));
+        }
+        exit;
+    }
  
     $title        = trim($_POST['title'] ?? '');
     $type         = $_POST['type'] ?? '';
@@ -88,6 +101,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
  
     // Simpan postingan dengan status awal 'open' (sesuai query di index.php)
     if (empty($errors)) {
+        // Hanguskan token sekali pakai sebelum menyimpan agar request ganda ditolak
+        unset($_SESSION['create_item_token']);
+
         try {
             $pdo->beginTransaction();
             $stmt = $pdo->prepare(
@@ -122,16 +138,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
+            if ($photoFilename) {
+                deleteItemPhoto($photoFilename, __DIR__ . '/../uploads');
+            }
             throw $exception;
         }
  
-        $_SESSION['auto_share_item_id'] = $itemId;
+        $_SESSION['last_created_item_id'] = $itemId;
+        $_SESSION['auto_share_item_id']   = $itemId;
 
         set_flash('success', 'Laporan barang berhasil diposting!');
         header('Location: ' . base_url('items/detail.php?id=' . $itemId));
         exit;
     }
 }
+
+// Buat token sekali pakai baru setiap kali form ditampilkan
+$_SESSION['create_item_token'] = bin2hex(random_bytes(16));
+$submitToken = $_SESSION['create_item_token'];
  
 include __DIR__ . '/../includes/header.php';
 ?>
@@ -153,8 +177,9 @@ include __DIR__ . '/../includes/header.php';
                     </div>
                 <?php endif; ?>
  
-                <form method="POST" action="" enctype="multipart/form-data">
+                <form id="createItemForm" method="POST" action="" enctype="multipart/form-data">
                     <?= csrfInput() ?>
+                    <input type="hidden" name="submit_token" value="<?= e($submitToken) ?>">
  
                     <div class="mb-3">
                         <label class="form-label">Judul Barang <span class="text-danger">*</span></label>
@@ -238,7 +263,7 @@ include __DIR__ . '/../includes/header.php';
                         </div>
  
                     <div class="d-flex gap-2">
-                        <button type="submit" class="btn btn-primary">Simpan Laporan</button>
+                        <button type="submit" id="btnSubmitItem" class="btn btn-primary">Simpan Laporan</button>
                         <a href="<?= e(base_url('items/index.php')) ?>" class="btn btn-outline-secondary">Batal</a>
                     </div>
                 </form>
@@ -246,5 +271,23 @@ include __DIR__ . '/../includes/header.php';
         </div>
     </div>
 </div>
+
+<script>
+(function () {
+    var form = document.getElementById('createItemForm');
+    var submitBtn = document.getElementById('btnSubmitItem');
+    if (!form || !submitBtn) return;
+
+    form.addEventListener('submit', function (e) {
+        if (form.dataset.submitting === '1') {
+            e.preventDefault();
+            return;
+        }
+        form.dataset.submitting = '1';
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Menyimpan...';
+    });
+})();
+</script>
  
 <?php include __DIR__ . '/../includes/footer.php'; ?>

@@ -6,3 +6,5 @@ uploads/*
 .vscode/
 .idea/
 .DS_Store
+*.zip
+assets/rektoratunesa.png
