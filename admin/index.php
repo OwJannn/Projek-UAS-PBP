@@ -107,10 +107,10 @@ include __DIR__ . '/_nav.php';
                 <?php else: ?>
                     <div class="d-flex flex-column gap-2">
                         <?php foreach ($pendingClaims as $claim): ?>
-                            <div class="soft-panel p-3 d-flex justify-content-between align-items-center gap-2">
-                                <div class="min-w-0">
+                            <div class="soft-panel p-3 d-flex justify-content-between align-items-center gap-2 overflow-hidden">
+                                <div class="min-w-0 flex-grow-1">
                                     <div class="fw-semibold text-truncate"><?= e($claim['item_title']) ?></div>
-                                    <div class="small text-muted">
+                                    <div class="small text-muted text-truncate">
                                         Oleh <?= e($claim['claimer_name']) ?> &middot;
                                         <?= e(date('d/m H:i', strtotime($claim['created_at']))) ?>
                                     </div>

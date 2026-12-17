@@ -288,14 +288,30 @@ $curStatusLabel = $statusLabels[$ticket['status']] ?? $ticket['status'];
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" crossorigin="anonymous">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
     <style>
+        :root {
+            --mist-sky: #B9D8FF;
+            --mist-lavender: #D8C5FF;
+            --mist-mint: #D8F8E7;
+            --mist-grey: #E6E9F0;
+            --mist-ink: #3E4362;
+            --mist-muted: #6C7393;
+            --mist-canvas: #F5F7FB;
+            --mist-accent: #4E7AD1;
+            --mist-accent-hover: #3D66BA;
+        }
         html, body {
             height: 100%;
             margin: 0;
             padding: 0;
             overflow: hidden;
             font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-            background: #e9eef5;
-            color: #1e293b;
+            background-color: var(--mist-canvas);
+            background-image:
+                radial-gradient(at 0% 0%, rgba(185, 216, 255, 0.35) 0px, transparent 50%),
+                radial-gradient(at 100% 10%, rgba(216, 197, 255, 0.30) 0px, transparent 45%),
+                radial-gradient(at 15% 90%, rgba(216, 248, 231, 0.35) 0px, transparent 45%);
+            color: var(--mist-ink);
+            -webkit-font-smoothing: antialiased;
         }
         .cs-app {
             display: flex;
@@ -305,17 +321,29 @@ $curStatusLabel = $statusLabels[$ticket['status']] ?? $ticket['status'];
             width: 100%;
             max-width: 780px;
             margin: 0 auto;
-            background: #f4f7fb;
-            box-shadow: 0 0 32px rgba(15, 23, 42, 0.08);
+            background: rgba(248, 250, 254, 0.92);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            box-shadow: 0 18px 40px -12px rgba(62, 67, 98, 0.14);
+            overflow: hidden;
+        }
+        @media (min-width: 768px) {
+            body { padding: 1rem; }
+            .cs-app {
+                height: calc(100vh - 2rem);
+                height: calc(100dvh - 2rem);
+                border-radius: 1.5rem;
+            }
         }
         .cs-topbar {
             flex-shrink: 0;
             display: flex;
             align-items: center;
-            gap: 0.65rem;
-            padding: 0.6rem 0.85rem;
-            background: #ffffff;
-            border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+            gap: 0.7rem;
+            padding: 0.75rem 1rem;
+            background: rgba(255, 255, 255, 0.92);
+            box-shadow: 0 4px 16px -10px rgba(62, 67, 98, 0.10);
+            z-index: 10;
         }
         .cs-back-btn {
             display: inline-flex;
@@ -323,40 +351,54 @@ $curStatusLabel = $statusLabels[$ticket['status']] ?? $ticket['status'];
             justify-content: center;
             width: 36px;
             height: 36px;
-            border-radius: 50%;
-            color: #1e293b;
+            border-radius: 0.85rem;
+            background: var(--mist-canvas);
+            color: var(--mist-ink);
             text-decoration: none;
             flex-shrink: 0;
+            transition: background 0.18s ease;
         }
-        .cs-back-btn:hover { background: rgba(15, 23, 42, 0.06); color: #0f172a; }
+        .cs-back-btn:hover { background: rgba(185, 216, 255, 0.55); color: var(--mist-ink); }
         .cs-avatar {
-            width: 36px;
-            height: 36px;
+            width: 38px;
+            height: 38px;
             border-radius: 50%;
-            background: #0f766e;
-            color: #ffffff;
+            background: linear-gradient(135deg, var(--mist-sky), var(--mist-mint));
+            color: var(--mist-ink);
             font-weight: 700;
-            font-size: 0.82rem;
+            font-size: 0.8rem;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             flex-shrink: 0;
         }
+        .btn-cs-close {
+            background-color: #FCDFE4;
+            color: #8C2D3E;
+            border: none;
+            border-radius: 999px;
+            font-weight: 600;
+            font-size: 0.76rem;
+            padding: 0.35rem 0.85rem;
+            transition: background-color 0.18s ease;
+        }
+        .btn-cs-close:hover { background-color: #F8C6CF; color: #722130; }
         .cs-ticket-bar {
             flex-shrink: 0;
-            background: #ffffff;
-            border-bottom: 1px solid rgba(15, 23, 42, 0.08);
-            padding: 0.42rem 0.85rem;
+            background: rgba(255, 255, 255, 0.86);
+            box-shadow: 0 8px 20px -14px rgba(62, 67, 98, 0.12);
+            padding: 0.5rem 1rem;
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 0.5rem;
             font-size: 0.78rem;
+            z-index: 9;
         }
         .cs-messages {
             flex: 1 1 auto;
             overflow-y: auto;
-            padding: 0.85rem;
+            padding: 1rem 1rem 1.1rem;
             -webkit-overflow-scrolling: touch;
         }
         .cs-bubble-row {
@@ -369,49 +411,53 @@ $curStatusLabel = $statusLabels[$ticket['status']] ?? $ticket['status'];
         .cs-bubble-row.is-system { align-items: center; }
         .cs-bubble {
             max-width: 82%;
-            padding: 0.55rem 0.85rem;
-            border-radius: 16px;
+            padding: 0.6rem 0.95rem;
+            border-radius: 1.15rem;
             font-size: 0.9rem;
             line-height: 1.45;
             word-break: break-word;
             white-space: pre-wrap;
         }
         .cs-bubble-row.is-mine .cs-bubble {
-            background: #1e3a5f;
+            background: var(--mist-accent);
             color: #ffffff;
-            border-bottom-right-radius: 4px;
+            border-bottom-right-radius: 0.35rem;
+            box-shadow: 0 6px 16px -8px rgba(78, 122, 209, 0.45);
         }
         .cs-bubble-row.is-other .cs-bubble {
             background: #ffffff;
-            color: #1e293b;
-            border: 1px solid rgba(15, 23, 42, 0.08);
-            border-bottom-left-radius: 4px;
+            color: var(--mist-ink);
+            border: none;
+            border-bottom-left-radius: 0.35rem;
+            box-shadow: 0 6px 18px -10px rgba(62, 67, 98, 0.14);
         }
         .cs-bubble-row.is-ai .cs-bubble {
-            background: #f0fdfa;
-            border-color: #99f6e4;
+            background: rgba(216, 248, 231, 0.68);
+            color: #1F5B42;
+            border: none;
+            box-shadow: 0 6px 18px -10px rgba(31, 91, 66, 0.14);
         }
         .cs-bubble-row.is-system .cs-bubble {
             max-width: 92%;
-            background: rgba(15, 23, 42, 0.06);
-            color: #475569;
+            background: rgba(185, 216, 255, 0.30);
+            color: var(--mist-ink);
             font-size: 0.76rem;
             text-align: center;
-            border-radius: 10px;
-            padding: 0.4rem 0.75rem;
+            border-radius: 0.9rem;
+            padding: 0.45rem 0.85rem;
         }
         .cs-bubble-row.is-sending .cs-bubble { opacity: 0.7; }
         .cs-meta {
-            font-size: 0.69rem;
-            color: #64748b;
-            margin-top: 0.2rem;
+            font-size: 0.7rem;
+            color: var(--mist-muted);
+            margin-top: 0.22rem;
             padding: 0 0.25rem;
         }
         .cs-escalate-bar {
             flex-shrink: 0;
-            background: #fffbeb;
-            border-top: 1px solid #fde68a;
-            padding: 0.45rem 0.85rem;
+            background: rgba(216, 197, 255, 0.30);
+            color: var(--mist-ink);
+            padding: 0.5rem 1rem;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -420,45 +466,50 @@ $curStatusLabel = $statusLabels[$ticket['status']] ?? $ticket['status'];
         }
         .cs-composer {
             flex-shrink: 0;
-            background: #ffffff;
-            border-top: 1px solid rgba(15, 23, 42, 0.08);
-            padding: 0.5rem 0.75rem calc(0.55rem + env(safe-area-inset-bottom, 0px));
+            background: rgba(255, 255, 255, 0.94);
+            box-shadow: 0 -6px 20px -14px rgba(62, 67, 98, 0.14);
+            padding: 0.55rem 0.9rem calc(0.65rem + env(safe-area-inset-bottom, 0px));
         }
         .cs-input-row {
             display: flex;
             align-items: flex-end;
-            gap: 0.5rem;
+            gap: 0.55rem;
         }
         .cs-textarea {
             flex: 1 1 auto;
             resize: none;
-            border: 1px solid rgba(15, 23, 42, 0.14);
-            border-radius: 20px;
-            padding: 0.5rem 0.9rem;
+            border: 2px solid transparent;
+            border-radius: 1.25rem;
+            padding: 0.55rem 0.95rem;
             font-size: 0.9rem;
             line-height: 1.35;
             max-height: 96px;
             overflow-y: auto;
-            background: #f8fafc;
+            background: #F0F3F8;
+            color: var(--mist-ink);
             outline: none;
+            transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
         }
         .cs-textarea:focus {
             background: #ffffff;
-            border-color: #1e3a5f;
-            box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.1);
+            border-color: var(--mist-sky);
+            box-shadow: 0 0 0 4px rgba(185, 216, 255, 0.35);
         }
         .cs-send-btn {
-            width: 40px;
-            height: 40px;
+            width: 42px;
+            height: 42px;
             border-radius: 50%;
             border: none;
-            background: #1e3a5f;
+            background: var(--mist-accent);
             color: #ffffff;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             flex-shrink: 0;
+            box-shadow: 0 8px 18px -8px rgba(78, 122, 209, 0.55);
+            transition: background 0.18s ease, opacity 0.18s ease, transform 0.15s ease;
         }
+        .cs-send-btn:hover { background: var(--mist-accent-hover); transform: translateY(-1px); }
         .cs-send-btn:disabled { opacity: 0.55; }
         .star-btn {
             border: none;
@@ -488,7 +539,7 @@ $curStatusLabel = $statusLabels[$ticket['status']] ?? $ticket['status'];
                 </div>
             </div>
             <?php if ($ticket['status'] !== 'closed'): ?>
-                <button type="button" id="csCloseBtn" class="btn btn-outline-danger btn-sm py-1 px-2" style="font-size: 0.75rem;">
+                <button type="button" id="csCloseBtn" class="btn-cs-close">
                     Tutup Tiket
                 </button>
             <?php endif; ?>

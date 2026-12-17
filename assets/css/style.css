@@ -47,6 +47,10 @@ h6,
     color: var(--mist-muted) !important;
 }
 
+.min-w-0 {
+    min-width: 0 !important;
+}
+
 /* Sidebar Desktop (default hidden) & Topbar + Bottom Nav Mobile (Serene Mist tanpa stroke) */
 .serene-sidebar {
     position: fixed;
