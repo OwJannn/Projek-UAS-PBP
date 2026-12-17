@@ -915,6 +915,7 @@ body.has-full-hero .serene-topbar-wrap:not(.is-scrolled) .serene-topbar .btn-mis
 /* Auto-Share Card Modal & Kartu 9:16 (360x640px) */
 .share-card-dialog {
     max-width: 348px;
+    margin-inline: auto;
 }
 
 .share-card-modal .modal-content {
