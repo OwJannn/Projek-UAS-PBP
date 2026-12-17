@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/init.php';
+require_once __DIR__ . '/../includes/otp_service.php';
 
 wajibLogin();
 
@@ -55,29 +56,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
-    // 2. Ganti Password
+    // 2a. Kirim OTP Ganti Password ke Email Akun
+    if ($formType === 'send_change_password_otp') {
+        $sent = createAndSendOtp($pdo, (string) $user['email'], 'change_password', null, (string) $user['nama']);
+        if ($sent['ok']) {
+            $_SESSION['change_password_otp_sent'] = true;
+            if (!empty($sent['dev_otp'])) {
+                $_SESSION['change_password_dev_otp'] = $sent['dev_otp'];
+                set_flash('warning', 'Mode Lokal (Brevo belum diisi): Kode OTP ganti password Anda adalah ' . $sent['dev_otp']);
+            } else {
+                set_flash('info', 'Kode OTP 6 digit telah dikirim ke ' . $user['email'] . '.');
+            }
+        } else {
+            set_flash('danger', $sent['error'] ?? 'Gagal mengirim kode OTP.');
+        }
+        header('Location: ' . base_url('auth/profile.php'));
+        exit;
+    }
+
+    // 2b. Ganti Password dengan Verifikasi OTP Email
     if ($formType === 'change_password') {
-        $oldPassword     = $_POST['old_password'] ?? '';
+        $otpCode         = trim((string) ($_POST['otp_code'] ?? ''));
         $newPassword     = $_POST['new_password'] ?? '';
         $confirmPassword = $_POST['confirm_password'] ?? '';
 
-        if ($oldPassword === '' || $newPassword === '' || $confirmPassword === '') {
-            set_flash('danger', 'Semua kolom password wajib diisi.');
+        if ($otpCode === '' || $newPassword === '' || $confirmPassword === '') {
+            set_flash('danger', 'Kode OTP dan semua kolom password baru wajib diisi.');
         } elseif (strlen($newPassword) < 6) {
             set_flash('danger', 'Password baru minimal terdiri dari 6 karakter.');
         } elseif ($newPassword !== $confirmPassword) {
             set_flash('danger', 'Konfirmasi password baru tidak cocok.');
         } else {
-            $pwdStmt = $pdo->prepare("SELECT password FROM users WHERE id = :id LIMIT 1");
-            $pwdStmt->execute([':id' => $userId]);
-            $hashLama = $pwdStmt->fetchColumn();
-
-            if (!$hashLama || !password_verify($oldPassword, $hashLama)) {
-                set_flash('danger', 'Password lama yang Anda masukkan salah.');
+            $check = verifyOtpCode($pdo, (string) $user['email'], 'change_password', $otpCode);
+            if (!$check['ok']) {
+                set_flash('danger', $check['error'] ?? 'Kode OTP tidak valid.');
             } else {
                 $hashBaru = password_hash($newPassword, PASSWORD_DEFAULT);
                 $updPwd = $pdo->prepare("UPDATE users SET password = :password WHERE id = :id");
                 $updPwd->execute([':password' => $hashBaru, ':id' => $userId]);
+                unset($_SESSION['change_password_otp_sent'], $_SESSION['change_password_dev_otp']);
                 set_flash('success', 'Password berhasil diubah.');
             }
         }
@@ -195,18 +212,40 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
         </div>
 
-        <!-- Form 2: Ganti Password -->
+        <!-- Form 2: Ganti Password dengan OTP Email -->
         <div class="card">
             <div class="card-body p-4">
-                <h2 class="h6 fw-bold mb-3">Ubah Kata Sandi</h2>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div>
+                        <h2 class="h6 fw-bold mb-1">Ubah Kata Sandi</h2>
+                        <p class="text-muted small mb-0">Verifikasi kode OTP ke <strong><?= e($user['email']) ?></strong> sebelum mengubah password.</p>
+                    </div>
+                    <form method="POST" action="" class="m-0">
+                        <?= csrfInput() ?>
+                        <input type="hidden" name="form_type" value="send_change_password_otp">
+                        <button type="submit" class="btn btn-mist-soft btn-sm">
+                            <?= !empty($_SESSION['change_password_otp_sent']) ? 'Kirim Ulang OTP' : 'Kirim Kode OTP' ?>
+                        </button>
+                    </form>
+                </div>
+
                 <form method="POST" action="">
                     <?= csrfInput() ?>
                     <input type="hidden" name="form_type" value="change_password">
 
                     <div class="row g-3">
                         <div class="col-12">
-                            <label for="old_password" class="form-label small fw-semibold mb-1">Password Lama</label>
-                            <input type="password" class="form-control" id="old_password" name="old_password" required>
+                            <label for="otp_code" class="form-label small fw-semibold mb-1">Kode OTP Email (6 digit)</label>
+                            <input type="text"
+                                   class="form-control"
+                                   id="otp_code"
+                                   name="otp_code"
+                                   inputmode="numeric"
+                                   pattern="[0-9]{6}"
+                                   maxlength="6"
+                                   placeholder="Klik 'Kirim Kode OTP' terlebih dahulu"
+                                   autocomplete="one-time-code"
+                                   required>
                         </div>
                         <div class="col-12 col-sm-6">
                             <label for="new_password" class="form-label small fw-semibold mb-1">Password Baru (Min. 6 karakter)</label>
@@ -218,7 +257,7 @@ require_once __DIR__ . '/../includes/header.php';
                         </div>
                     </div>
 
-                    <button type="submit" class="btn btn-mist-soft btn-sm mt-3">Perbarui Password</button>
+                    <button type="submit" class="btn btn-primary btn-sm mt-3">Perbarui Password</button>
                 </form>
             </div>
         </div>

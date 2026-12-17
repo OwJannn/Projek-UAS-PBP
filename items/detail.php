@@ -7,6 +7,7 @@ $item = null;
 if ($itemId) {
     $stmt = $pdo->prepare(
         "SELECT i.id, i.user_id, i.type, i.title, i.description, i.photo, i.status, i.created_at,
+                i.latitude, i.longitude,
                 c.name AS category_name, l.name AS location_name, u.nama AS reporter_name
          FROM items i
          JOIN categories c ON c.id = i.category_id
@@ -151,6 +152,26 @@ if ($isLoggedIn) {
                     <?= e(date('d/m/Y', strtotime($item['created_at']))) ?>
                 </p>
                 <p class="mb-0"><?= nl2br(e($item['description'])) ?></p>
+                <?php if ($item['latitude'] !== null && $item['longitude'] !== null): ?>
+                    <?php
+                    $itemLat = (float) $item['latitude'];
+                    $itemLng = (float) $item['longitude'];
+                    $gmapsUrl = 'https://www.google.com/maps?q=' . rawurlencode($itemLat . ',' . $itemLng);
+                    ?>
+                    <div class="soft-panel p-3 mt-4">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <h2 class="h6 fw-bold mb-0">Titik Lokasi di Peta</h2>
+                            <a href="<?= e($gmapsUrl) ?>" target="_blank" rel="noopener noreferrer"
+                               class="btn btn-mist-glass btn-sm">
+                                Buka di Google Maps
+                            </a>
+                        </div>
+                        <div id="detailLocationMap" style="height: 240px; border-radius: 0.9rem; z-index: 1;"></div>
+                        <div class="small text-muted mt-2">
+                            Koordinat: <?= e(number_format($itemLat, 6, '.', '')) ?>, <?= e(number_format($itemLng, 6, '.', '')) ?>
+                        </div>
+                    </div>
+                <?php endif; ?>
                 <hr class="my-4 opacity-25">
                 <div class="d-flex flex-wrap gap-2">
                     <button type="button"
@@ -337,6 +358,32 @@ include __DIR__ . '/../includes/components/share_card_modal.php';
         </form>
     </div>
 </div>
+<?php endif; ?>
+
+<?php if ($item['latitude'] !== null && $item['longitude'] !== null): ?>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+(function () {
+    var mapEl = document.getElementById('detailLocationMap');
+    if (!mapEl || typeof L === 'undefined') return;
+    var lat = <?= json_encode((float) $item['latitude']) ?>;
+    var lng = <?= json_encode((float) $item['longitude']) ?>;
+    var label = <?= json_encode((string) $item['location_name']) ?>;
+
+    var map = L.map(mapEl).setView([lat, lng], 17);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    var popupNode = document.createElement('span');
+    popupNode.textContent = label;
+    L.marker([lat, lng]).addTo(map).bindPopup(popupNode).openPopup();
+})();
+</script>
 <?php endif; ?>
 
 <?php include __DIR__ . '/../includes/footer.php'; ?>
