@@ -5,13 +5,15 @@ wajibLogin();
 $pageTitle = 'Klaim Saya';
 $stmt = $pdo->prepare(
     "SELECT c.id, c.status AS claim_status, c.created_at,
-            i.id AS item_id, i.title, i.type
+            i.id AS item_id, i.title, i.type,
+            (SELECT COUNT(*) FROM claim_messages cm
+             WHERE cm.claim_id = c.id AND cm.sender_id != ? AND cm.is_read = 0) AS unread_count
      FROM claims c
      JOIN items i ON i.id = c.item_id
      WHERE c.user_id = ?
      ORDER BY c.created_at DESC"
 );
-$stmt->execute([$_SESSION['user_id']]);
+$stmt->execute([$_SESSION['user_id'], $_SESSION['user_id']]);
 $claims = $stmt->fetchAll();
 
 $statusLabels = [
@@ -54,7 +56,17 @@ include __DIR__ . '/../includes/header.php';
                                 Dikirim <?= e(date('d/m/Y H:i', strtotime($claim['created_at']))) ?>
                             </div>
                         </div>
-                        <a href="<?= e(base_url('items/detail.php?id=' . (int) $claim['item_id'])) ?>" class="btn btn-outline-primary btn-sm">Lihat barang</a>
+                        <div class="d-flex flex-wrap gap-2">
+                            <?php if ($claim['claim_status'] === 'approved'): ?>
+                                <a href="<?= e(base_url('claims/chat.php?claim_id=' . (int) $claim['id'])) ?>" class="btn btn-primary btn-sm">
+                                    Chat Serah Terima
+                                    <?php if ((int) ($claim['unread_count'] ?? 0) > 0): ?>
+                                        <span class="badge bg-danger ms-1"><?= (int) $claim['unread_count'] ?></span>
+                                    <?php endif; ?>
+                                </a>
+                            <?php endif; ?>
+                            <a href="<?= e(base_url('items/detail.php?id=' . (int) $claim['item_id'])) ?>" class="btn btn-outline-primary btn-sm">Lihat barang</a>
+                        </div>
                     </div>
                 </div>
             </div>

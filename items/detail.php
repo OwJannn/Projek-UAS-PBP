@@ -114,6 +114,19 @@ $isOwnerOrAdmin = $isLoggedIn && (
     || (($_SESSION['role'] ?? '') === 'admin')
 );
 
+$approvedClaim = null;
+$canAccessApprovedChat = false;
+if ($isLoggedIn) {
+    $acStmt = $pdo->prepare(
+        "SELECT id, user_id FROM claims WHERE item_id = ? AND status = 'approved' ORDER BY id DESC LIMIT 1"
+    );
+    $acStmt->execute([$itemId]);
+    $approvedClaim = $acStmt->fetch() ?: null;
+    if ($approvedClaim) {
+        $canAccessApprovedChat = $isOwnerOrAdmin || ((int) $approvedClaim['user_id'] === (int) $_SESSION['user_id']);
+    }
+}
+
 ?>
 
 <div class="row g-4">
@@ -182,7 +195,15 @@ $isOwnerOrAdmin = $isLoggedIn && (
                     </div>
                 <?php endif; ?>
 
-                <?php if ($item['status'] !== 'open'): ?>
+                <?php if ($canAccessApprovedChat && $approvedClaim): ?>
+                    <div class="alert alert-success mb-0">
+                        <div class="fw-semibold mb-1">Klaim telah disetujui</div>
+                        <p class="small mb-3">Silakan gunakan ruang chat untuk koordinasi waktu dan lokasi serah terima barang.</p>
+                        <a href="<?= e(base_url('claims/chat.php?claim_id=' . (int) $approvedClaim['id'])) ?>" class="btn btn-primary btn-sm w-100">
+                            Buka Chat Serah Terima
+                        </a>
+                    </div>
+                <?php elseif ($item['status'] !== 'open'): ?>
                     <div class="alert alert-secondary mb-0">Barang ini sedang menunggu verifikasi atau sudah tidak tersedia.</div>
                 <?php elseif (!empty($_SESSION['user_id']) && (int) $item['user_id'] === (int) $_SESSION['user_id']): ?>
                     <div class="alert alert-info mb-0">Ini adalah laporan yang Anda buat.</div>
