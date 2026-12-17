@@ -3,6 +3,7 @@ require_once '../config/db.php';
 require_once '../includes/csrf.php';
 require_once '../includes/auth_check.php';
 require_once '../includes/functions.php';
+require_once '../includes/otp_service.php';
 
 if (isset($_SESSION['user_id'])) {
     header("Location: ../index.php");
@@ -66,11 +67,20 @@ include __DIR__ . '/../includes/header.php';
                         <input type="email" name="email" class="form-control" placeholder="nama@kampus.ac.id" value="<?= e($_POST['email'] ?? '') ?>" required>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label small fw-semibold mb-1">Password</label>
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label small fw-semibold mb-0">Password</label>
+                            <a href="forgot_password.php" class="small text-decoration-none">Lupa password?</a>
+                        </div>
                         <input type="password" name="password" class="form-control" placeholder="Masukkan password" required>
                     </div>
                     <button type="submit" class="btn btn-primary w-100 mt-1">Masuk</button>
                 </form>
+
+                <?php
+                $googleBtnText = 'signin_with';
+                include __DIR__ . '/../includes/components/google_signin_button.php';
+                ?>
+
                 <p class="text-center text-muted mt-3 mb-0 small">
                     Belum punya akun? <a href="register.php" class="fw-semibold text-decoration-none">Daftar sekarang</a>
                 </p>
