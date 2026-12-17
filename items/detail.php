@@ -160,6 +160,20 @@ if ($isLoggedIn) {
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
                         <span>Bagikan Kartu</span>
                     </button>
+                    <?php if ($isLoggedIn && (int) $item['user_id'] !== (int) $_SESSION['user_id']): ?>
+                        <button type="button"
+                                class="btn btn-mist-rose btn-sm"
+                                data-bs-toggle="modal"
+                                data-bs-target="#reportItemModal">
+                            Laporkan Postingan
+                        </button>
+                        <button type="button"
+                                class="btn btn-outline-danger btn-sm"
+                                data-bs-toggle="modal"
+                                data-bs-target="#reportUserModal">
+                            Laporkan Pelapor
+                        </button>
+                    <?php endif; ?>
                     <?php if ($isOwnerOrAdmin): ?>
                         <a href="<?= e(base_url('items/edit.php?id=' . (int) $item['id'])) ?>"
                         class="btn btn-mist-soft btn-sm">
@@ -203,8 +217,13 @@ if ($isLoggedIn) {
                             Buka Chat Serah Terima
                         </a>
                     </div>
+                <?php elseif ($item['status'] === 'claim_pending'): ?>
+                    <div class="alert alert-warning mb-0">
+                        <div class="fw-semibold mb-1">Menunggu Verifikasi Admin</div>
+                        <div class="small">Klaim untuk barang ini sedang diperiksa admin. Setelah disetujui, ruang <strong>Chat Serah Terima</strong> akan otomatis terbuka untuk pelapor dan pengklaim.</div>
+                    </div>
                 <?php elseif ($item['status'] !== 'open'): ?>
-                    <div class="alert alert-secondary mb-0">Barang ini sedang menunggu verifikasi atau sudah tidak tersedia.</div>
+                    <div class="alert alert-secondary mb-0">Barang ini sudah tidak tersedia untuk diklaim.</div>
                 <?php elseif (!empty($_SESSION['user_id']) && (int) $item['user_id'] === (int) $_SESSION['user_id']): ?>
                     <div class="alert alert-info mb-0">Ini adalah laporan yang Anda buat.</div>
                 <?php elseif (empty($_SESSION['user_id'])): ?>
@@ -241,5 +260,83 @@ if ($shareModalAutoOpen) {
 }
 include __DIR__ . '/../includes/components/share_card_modal.php';
 ?>
+
+<?php if ($isLoggedIn && (int) $item['user_id'] !== (int) $_SESSION['user_id']): ?>
+<!-- Modal Report Postingan -->
+<div class="modal fade" id="reportItemModal" tabindex="-1" aria-labelledby="reportItemModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" action="<?= e(base_url('reports/submit.php')) ?>" class="modal-content">
+            <?= csrfInput() ?>
+            <input type="hidden" name="target_type" value="item">
+            <input type="hidden" name="target_id" value="<?= (int) $item['id'] ?>">
+            <input type="hidden" name="redirect_to" value="<?= e('items/detail.php?id=' . (int) $item['id']) ?>">
+            <div class="modal-header">
+                <h2 class="modal-title h6 fw-bold" id="reportItemModalLabel">Laporkan Postingan</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-3">Laporkan jika postingan <strong><?= e($item['title']) ?></strong> mencurigakan atau melanggar aturan kampus.</p>
+                <div class="mb-3">
+                    <label for="reportItemReason" class="form-label small fw-semibold">Alasan Laporan</label>
+                    <select id="reportItemReason" name="reason" class="form-select form-select-sm" required>
+                        <option value="">-- Pilih alasan --</option>
+                        <option value="Postingan palsu / hoaks">Postingan palsu / hoaks</option>
+                        <option value="Spam atau duplikat">Spam atau duplikat</option>
+                        <option value="Foto atau konten tidak pantas">Foto atau konten tidak pantas</option>
+                        <option value="Indikasi penipuan / minta tebusan">Indikasi penipuan / minta tebusan</option>
+                        <option value="Lainnya">Lainnya</option>
+                    </select>
+                </div>
+                <div class="mb-0">
+                    <label for="reportItemDesc" class="form-label small fw-semibold">Keterangan Tambahan</label>
+                    <textarea id="reportItemDesc" name="description" rows="3" maxlength="1000" class="form-control form-control-sm" placeholder="Jelaskan detail masalah pada postingan ini..." required></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-mist-soft btn-sm" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-danger btn-sm">Kirim Laporan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Report Pelapor -->
+<div class="modal fade" id="reportUserModal" tabindex="-1" aria-labelledby="reportUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" action="<?= e(base_url('reports/submit.php')) ?>" class="modal-content">
+            <?= csrfInput() ?>
+            <input type="hidden" name="target_type" value="user">
+            <input type="hidden" name="target_id" value="<?= (int) $item['user_id'] ?>">
+            <input type="hidden" name="redirect_to" value="<?= e('items/detail.php?id=' . (int) $item['id']) ?>">
+            <div class="modal-header">
+                <h2 class="modal-title h6 fw-bold" id="reportUserModalLabel">Laporkan Pengguna</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-3">Anda akan melaporkan akun <strong><?= e($item['reporter_name']) ?></strong> ke admin.</p>
+                <div class="mb-3">
+                    <label for="reportUserReason" class="form-label small fw-semibold">Alasan Laporan</label>
+                    <select id="reportUserReason" name="reason" class="form-select form-select-sm" required>
+                        <option value="">-- Pilih alasan --</option>
+                        <option value="Penipuan / meminta uang tebusan">Penipuan / meminta uang tebusan</option>
+                        <option value="Akun palsu / penyalahgunaan identitas">Akun palsu / penyalahgunaan identitas</option>
+                        <option value="Perilaku tidak pantas / pelecehan">Perilaku tidak pantas / pelecehan</option>
+                        <option value="Spam postingan berulang">Spam postingan berulang</option>
+                        <option value="Lainnya">Lainnya</option>
+                    </select>
+                </div>
+                <div class="mb-0">
+                    <label for="reportUserDesc" class="form-label small fw-semibold">Keterangan Tambahan</label>
+                    <textarea id="reportUserDesc" name="description" rows="3" maxlength="1000" class="form-control form-control-sm" placeholder="Jelaskan kronologi atau bukti pelanggaran..." required></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-mist-soft btn-sm" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-danger btn-sm">Kirim Laporan</button>
+            </div>
+        </form>
+    </div>
+</div>
+<?php endif; ?>
 
 <?php include __DIR__ . '/../includes/footer.php'; ?>

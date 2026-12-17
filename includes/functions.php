@@ -6,7 +6,7 @@ function base_url(string $path = ''): string
     $base = '';
     if (!empty($_SERVER['SCRIPT_NAME'])) {
         $dir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME']));
-        if (preg_match('#^(.+?)/(auth|items|claims|admin)(/.*)?$#', $dir, $m)) {
+        if (preg_match('#^(.+?)/(auth|items|claims|admin|reports|support)(/.*)?$#', $dir, $m)) {
             $base = $m[1];
         } elseif (
             preg_match('#^(/[^/]+)$#', $dir)

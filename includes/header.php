@@ -41,12 +41,31 @@ $cssVersion    = @filemtime(__DIR__ . '/../assets/css/style.css') ?: '1';
                         ? mb_strtoupper(mb_substr($topUserName, 0, 1))
                         : strtoupper(substr($topUserName, 0, 1));
                     ?>
-                    <a href="<?= e(base_url('auth/profile.php')) ?>"
-                       class="btn btn-mist-glass btn-sm shadow-sm d-inline-flex align-items-center gap-2"
-                       title="Halaman Akun">
-                        <span class="user-avatar-dot" aria-hidden="true"><?= e($topInitial) ?></span>
-                        <span class="text-truncate" style="max-width: 130px;"><?= e($topUserName) ?></span>
-                    </a>
+                    <div class="d-flex align-items-center gap-2">
+                        <a href="<?= e(base_url('support/index.php')) ?>"
+                           class="btn btn-mist-glass btn-sm shadow-sm d-inline-flex align-items-center gap-1"
+                           title="Pusat Bantuan & CS"
+                           aria-label="Pusat Bantuan dan CS">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                            <span class="d-none d-sm-inline">CS</span>
+                        </a>
+                        <a href="<?= e(base_url('claims/pesan.php')) ?>"
+                           class="btn btn-mist-glass btn-sm shadow-sm d-inline-flex align-items-center gap-1 position-relative"
+                           title="Kotak Masuk Chat Serah Terima"
+                           aria-label="Kotak Masuk Chat">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                            <span class="d-none d-sm-inline">Chat</span>
+                            <?php if (!empty($unreadChatCount)): ?>
+                                <span class="badge rounded-pill bg-danger" style="font-size: 0.68rem;"><?= (int) $unreadChatCount ?></span>
+                            <?php endif; ?>
+                        </a>
+                        <a href="<?= e(base_url('auth/profile.php')) ?>"
+                           class="btn btn-mist-glass btn-sm shadow-sm d-inline-flex align-items-center gap-2"
+                           title="Halaman Akun">
+                            <span class="user-avatar-dot" aria-hidden="true"><?= e($topInitial) ?></span>
+                            <span class="text-truncate d-none d-sm-inline" style="max-width: 130px;"><?= e($topUserName) ?></span>
+                        </a>
+                    </div>
                 <?php else: ?>
                     <a href="<?= e(base_url('auth/login.php')) ?>" class="btn btn-mist-glass btn-sm shadow-sm">Masuk</a>
                 <?php endif; ?>

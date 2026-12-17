@@ -1,7 +1,11 @@
         </main>
         <footer class="serene-footer py-4 mt-auto">
-            <div class="container-xl text-center small text-muted">
-                Lost &amp; Found Kampus
+            <div class="container-xl text-center small text-muted d-flex flex-wrap justify-content-center align-items-center gap-3">
+                <span>Lost &amp; Found Kampus</span>
+                <?php if (!empty($_SESSION['user_id'])): ?>
+                    <span>&middot;</span>
+                    <a href="<?= e(base_url('support/index.php')) ?>" class="text-decoration-none fw-semibold">Pusat Bantuan &amp; CS</a>
+                <?php endif; ?>
             </div>
         </footer>
     </div>

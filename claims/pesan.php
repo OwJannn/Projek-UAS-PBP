@@ -6,16 +6,272 @@ $currentUserId = (int) $_SESSION['user_id'];
 $isAdmin       = (($_SESSION['role'] ?? '') === 'admin');
 $claimId       = filter_input(INPUT_GET, 'claim_id', FILTER_VALIDATE_INT);
 
+// =========================================================================
+// MODE 1: KOTAK MASUK CHAT (jika tanpa ?claim_id=...)
+// =========================================================================
 if (!$claimId) {
-    http_response_code(404);
-    $pageTitle = 'Chat Tidak Ditemukan';
+    $pageTitle = 'Kotak Masuk Chat Serah Terima';
+
+    $activeChats  = [];
+    $pendingList  = [];
+    $dbChatReady  = true;
+
+    try {
+        // Ambil semua ruang chat aktif (klaim approved)
+        if ($isAdmin) {
+            $sqlActive = "SELECT c.id AS claim_id, c.item_id, c.user_id AS claimer_id, c.reviewed_at, c.created_at,
+                                 i.user_id AS reporter_id, i.title AS item_title, i.type AS item_type, i.photo,
+                                 loc.name AS location_name,
+                                 claimer.nama AS claimer_name,
+                                 reporter.nama AS reporter_name,
+                                 (SELECT cm.message FROM claim_messages cm WHERE cm.claim_id = c.id ORDER BY cm.id DESC LIMIT 1) AS last_message,
+                                 (SELECT cm.created_at FROM claim_messages cm WHERE cm.claim_id = c.id ORDER BY cm.id DESC LIMIT 1) AS last_message_at,
+                                 (SELECT COUNT(*) FROM claim_messages cm WHERE cm.claim_id = c.id AND cm.sender_id != ? AND cm.is_read = 0) AS unread_count
+                          FROM claims c
+                          JOIN items i ON i.id = c.item_id
+                          JOIN locations loc ON loc.id = i.location_id
+                          JOIN users claimer ON claimer.id = c.user_id
+                          JOIN users reporter ON reporter.id = i.user_id
+                          WHERE c.status = 'approved'
+                          ORDER BY COALESCE(last_message_at, c.reviewed_at, c.created_at) DESC";
+            $stmtActive = $pdo->prepare($sqlActive);
+            $stmtActive->execute([$currentUserId]);
+        } else {
+            $sqlActive = "SELECT c.id AS claim_id, c.item_id, c.user_id AS claimer_id, c.reviewed_at, c.created_at,
+                                 i.user_id AS reporter_id, i.title AS item_title, i.type AS item_type, i.photo,
+                                 loc.name AS location_name,
+                                 claimer.nama AS claimer_name,
+                                 reporter.nama AS reporter_name,
+                                 (SELECT cm.message FROM claim_messages cm WHERE cm.claim_id = c.id ORDER BY cm.id DESC LIMIT 1) AS last_message,
+                                 (SELECT cm.created_at FROM claim_messages cm WHERE cm.claim_id = c.id ORDER BY cm.id DESC LIMIT 1) AS last_message_at,
+                                 (SELECT COUNT(*) FROM claim_messages cm WHERE cm.claim_id = c.id AND cm.sender_id != ? AND cm.is_read = 0) AS unread_count
+                          FROM claims c
+                          JOIN items i ON i.id = c.item_id
+                          JOIN locations loc ON loc.id = i.location_id
+                          JOIN users claimer ON claimer.id = c.user_id
+                          JOIN users reporter ON reporter.id = i.user_id
+                          WHERE c.status = 'approved'
+                            AND (c.user_id = ? OR i.user_id = ?)
+                          ORDER BY COALESCE(last_message_at, c.reviewed_at, c.created_at) DESC";
+            $stmtActive = $pdo->prepare($sqlActive);
+            $stmtActive->execute([$currentUserId, $currentUserId, $currentUserId]);
+        }
+        $activeChats = $stmtActive->fetchAll();
+
+        // Ambil klaim yang masih menunggu verifikasi agar user tahu kenapa chat belum terbuka
+        $sqlPending = "SELECT c.id AS claim_id, c.item_id, c.user_id AS claimer_id, c.created_at,
+                              i.user_id AS reporter_id, i.title AS item_title, i.type AS item_type,
+                              claimer.nama AS claimer_name, reporter.nama AS reporter_name
+                       FROM claims c
+                       JOIN items i ON i.id = c.item_id
+                       JOIN users claimer ON claimer.id = c.user_id
+                       JOIN users reporter ON reporter.id = i.user_id
+                       WHERE c.status = 'pending'
+                         AND (c.user_id = ? OR i.user_id = ?)
+                       ORDER BY c.created_at DESC
+                       LIMIT 10";
+        $stmtPending = $pdo->prepare($sqlPending);
+        $stmtPending->execute([$currentUserId, $currentUserId]);
+        $pendingList = $stmtPending->fetchAll();
+    } catch (PDOException $e) {
+        $dbChatReady = false;
+    }
+
     include __DIR__ . '/../includes/header.php';
-    echo '<div class="alert alert-warning">Data klaim tidak ditemukan.</div>';
-    echo '<a href="' . e(base_url('claims/my_claims.php')) . '" class="btn btn-mist-soft btn-sm">Kembali</a>';
+    ?>
+
+    <style>
+        .chat-inbox-wrap { padding-bottom: 5.5rem; }
+        @media (min-width: 992px) { .chat-inbox-wrap { padding-bottom: 1rem; } }
+        .chat-step-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            font-size: 0.78rem;
+            font-weight: 700;
+            background: rgba(30, 58, 95, 0.12);
+            color: #1e3a5f;
+            flex-shrink: 0;
+        }
+        .chat-room-card {
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .chat-room-card:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08) !important;
+        }
+        .chat-thumb {
+            width: 56px;
+            height: 56px;
+            object-fit: cover;
+            border-radius: 12px;
+            flex-shrink: 0;
+            background: #e2e8f0;
+        }
+    </style>
+
+    <div class="chat-inbox-wrap">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h1 class="h3 fw-bold mb-1">Chat Serah Terima</h1>
+                <p class="text-muted small mb-0">Semua percakapan koordinasi serah terima barang antara pelapor &amp; pengklaim.</p>
+            </div>
+            <a href="<?= e(base_url('claims/my_claims.php')) ?>" class="btn btn-mist-soft btn-sm">Lihat Riwayat Klaim</a>
+        </div>
+
+        <!-- Panduan Alur 3 Langkah -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body p-3 p-md-4">
+                <div class="small fw-bold text-uppercase text-muted mb-2" style="letter-spacing: 0.04em;">Alur Chat Serah Terima</div>
+                <div class="row g-2 g-md-3 small">
+                    <div class="col-12 col-md-4 d-flex align-items-start gap-2">
+                        <span class="chat-step-pill">1</span>
+                        <div>
+                            <div class="fw-semibold">Ajukan Klaim</div>
+                            <div class="text-muted">Buka detail barang &amp; jawab pertanyaan verifikasi.</div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-4 d-flex align-items-start gap-2">
+                        <span class="chat-step-pill">2</span>
+                        <div>
+                            <div class="fw-semibold">Verifikasi Admin</div>
+                            <div class="text-muted">Admin mencocokkan jawaban &amp; menyetujui klaim.</div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-4 d-flex align-items-start gap-2">
+                        <span class="chat-step-pill">3</span>
+                        <div>
+                            <div class="fw-semibold">Chat Otomatis Terbuka</div>
+                            <div class="text-muted">Janjian waktu &amp; titik serah terima di sini.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <?php if (!$dbChatReady): ?>
+            <div class="alert alert-warning">
+                Tabel <code>claim_messages</code> belum tersedia. Jalankan file migrasi <code>database/004_claim_messages.sql</code> terlebih dahulu.
+            </div>
+        <?php else: ?>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h2 class="h6 fw-bold mb-0">Percakapan Aktif (<?= count($activeChats) ?>)</h2>
+            </div>
+
+            <?php if (empty($activeChats)): ?>
+                <div class="card border-0 shadow-sm mb-4">
+                    <div class="card-body text-center py-5 px-3">
+                        <p class="fw-semibold mb-1">Belum ada ruang chat yang aktif</p>
+                        <p class="text-muted small mb-3">
+                            Ruang chat otomatis muncul di sini begitu ada klaim (milik Anda atau pada barang laporan Anda) yang <strong>disetujui admin</strong>.
+                        </p>
+                        <div class="d-flex flex-wrap justify-content-center gap-2">
+                            <a href="<?= e(base_url('items/index.php')) ?>" class="btn btn-primary btn-sm">Cari Barang</a>
+                            <a href="<?= e(base_url('claims/my_claims.php')) ?>" class="btn btn-mist-soft btn-sm">Cek Status Klaim</a>
+                        </div>
+                    </div>
+                </div>
+            <?php else: ?>
+                <div class="d-flex flex-column gap-2 mb-4">
+                    <?php foreach ($activeChats as $chat): ?>
+                        <?php
+                        $isMineClaimer  = ((int) $chat['claimer_id'] === $currentUserId);
+                        $isMineReporter = ((int) $chat['reporter_id'] === $currentUserId);
+                        if ($isMineReporter) {
+                            $myRoleBadge = 'Anda: Pelapor';
+                            $partnerName = $chat['claimer_name'] . ' (Pengklaim)';
+                        } elseif ($isMineClaimer) {
+                            $myRoleBadge = 'Anda: Pengklaim';
+                            $partnerName = $chat['reporter_name'] . ' (Pelapor)';
+                        } else {
+                            $myRoleBadge = 'Pantauan Admin';
+                            $partnerName = $chat['reporter_name'] . ' ↔ ' . $chat['claimer_name'];
+                        }
+                        $unread = (int) ($chat['unread_count'] ?? 0);
+                        $lastMsg = trim((string) ($chat['last_message'] ?? ''));
+                        $lastTime = $chat['last_message_at'] ?: ($chat['reviewed_at'] ?: $chat['created_at']);
+                        ?>
+                        <a href="<?= e(base_url('claims/pesan.php?claim_id=' . (int) $chat['claim_id'])) ?>"
+                           class="card border-0 shadow-sm text-decoration-none chat-room-card"
+                           style="color: inherit;">
+                            <div class="card-body p-3 d-flex align-items-center gap-3">
+                                <?php if (!empty($chat['photo'])): ?>
+                                    <img src="<?= e(base_url('uploads/' . $chat['photo'])) ?>"
+                                         alt="<?= e($chat['item_title']) ?>"
+                                         class="chat-thumb">
+                                <?php else: ?>
+                                    <div class="chat-thumb d-flex align-items-center justify-content-center text-muted small">
+                                        Foto
+                                    </div>
+                                <?php endif; ?>
+
+                                <div class="flex-grow-1 min-w-0">
+                                    <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                                        <div class="fw-bold text-truncate"><?= e($chat['item_title']) ?></div>
+                                        <span class="small text-muted flex-shrink-0">
+                                            <?= e(date('d/m H:i', strtotime($lastTime))) ?>
+                                        </span>
+                                    </div>
+                                    <div class="d-flex flex-wrap align-items-center gap-1 mb-1">
+                                        <span class="badge bg-light text-dark border"><?= e($myRoleBadge) ?></span>
+                                        <span class="small text-muted text-truncate"><?= e($partnerName) ?></span>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center gap-2">
+                                        <div class="small text-muted text-truncate">
+                                            <?php if ($lastMsg !== ''): ?>
+                                                <?= e(function_exists('mb_strimwidth') ? mb_strimwidth($lastMsg, 0, 70, '...') : substr($lastMsg, 0, 70)) ?>
+                                            <?php else: ?>
+                                                <em>Belum ada pesan — ketuk untuk mulai koordinasi serah terima</em>
+                                            <?php endif; ?>
+                                        </div>
+                                        <?php if ($unread > 0): ?>
+                                            <span class="badge rounded-pill bg-danger flex-shrink-0"><?= $unread ?> baru</span>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </div>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+
+            <?php if (!empty($pendingList)): ?>
+                <div class="mt-4">
+                    <h2 class="h6 fw-bold mb-2">Menunggu Verifikasi Admin (<?= count($pendingList) ?>)</h2>
+                    <p class="small text-muted mb-2">Chat untuk klaim berikut akan otomatis aktif setelah disetujui admin.</p>
+                    <div class="d-flex flex-column gap-2">
+                        <?php foreach ($pendingList as $p): ?>
+                            <div class="soft-panel p-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <div class="min-w-0">
+                                    <div class="fw-semibold text-truncate"><?= e($p['item_title']) ?></div>
+                                    <div class="small text-muted">
+                                        <?= ((int) $p['claimer_id'] === $currentUserId) ? 'Klaim Anda' : 'Klaim masuk dari ' . e($p['claimer_name']) ?>
+                                        &middot; <?= e(date('d/m/Y H:i', strtotime($p['created_at']))) ?>
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge bg-warning text-dark">Menunggu Verifikasi</span>
+                                    <a href="<?= e(base_url('items/detail.php?id=' . (int) $p['item_id'])) ?>" class="btn btn-mist-soft btn-sm">Detail</a>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            <?php endif; ?>
+        <?php endif; ?>
+    </div>
+
+    <?php
     include __DIR__ . '/../includes/footer.php';
     exit;
 }
 
+// =========================================================================
+// MODE 2: RUANG CHAT SPESIFIK (?claim_id=X)
+// =========================================================================
 $stmt = $pdo->prepare(
     "SELECT c.id, c.item_id, c.user_id AS claimer_id, c.status AS claim_status, c.created_at AS claim_created_at,
             i.user_id AS reporter_id, i.title AS item_title, i.type AS item_type, i.status AS item_status, i.photo,
@@ -39,7 +295,7 @@ if (!$claim) {
     $pageTitle = 'Chat Tidak Ditemukan';
     include __DIR__ . '/../includes/header.php';
     echo '<div class="alert alert-warning">Data klaim tidak ditemukan.</div>';
-    echo '<a href="' . e(base_url('claims/my_claims.php')) . '" class="btn btn-mist-soft btn-sm">Kembali</a>';
+    echo '<a href="' . e(base_url('claims/pesan.php')) . '" class="btn btn-mist-soft btn-sm">Ke Kotak Masuk Chat</a>';
     include __DIR__ . '/../includes/footer.php';
     exit;
 }
@@ -52,227 +308,569 @@ if (!$isClaimer && !$isReporter && !$isAdmin) {
     $pageTitle = 'Akses Ditolak';
     include __DIR__ . '/../includes/header.php';
     echo '<div class="alert alert-danger">Anda tidak memiliki izin untuk mengakses ruang chat ini.</div>';
-    echo '<a href="' . e(base_url('index.php')) . '" class="btn btn-mist-soft btn-sm">Ke Beranda</a>';
+    echo '<a href="' . e(base_url('claims/pesan.php')) . '" class="btn btn-mist-soft btn-sm">Ke Kotak Masuk Chat</a>';
     include __DIR__ . '/../includes/footer.php';
     exit;
 }
 
-$chatActive = ($claim['claim_status'] === 'approved');
+$chatActive      = ($claim['claim_status'] === 'approved');
 $initialMessages = [];
 
 if ($chatActive) {
-    // Tandai pesan dari pihak lain sebagai sudah dibaca
-    $markRead = $pdo->prepare(
-        "UPDATE claim_messages
-         SET is_read = 1
-         WHERE claim_id = ? AND sender_id != ? AND is_read = 0"
-    );
-    $markRead->execute([$claimId, $currentUserId]);
+    try {
+        $markRead = $pdo->prepare(
+            "UPDATE claim_messages
+             SET is_read = 1
+             WHERE claim_id = ? AND sender_id != ? AND is_read = 0"
+        );
+        $markRead->execute([$claimId, $currentUserId]);
 
-    $msgStmt = $pdo->prepare(
-        "SELECT cm.id, cm.sender_id, cm.message, cm.created_at,
-                u.nama AS sender_name, u.role AS sender_role
-         FROM claim_messages cm
-         JOIN users u ON u.id = cm.sender_id
-         WHERE cm.claim_id = ?
-         ORDER BY cm.id ASC
-         LIMIT 200"
-    );
-    $msgStmt->execute([$claimId]);
-    $initialMessages = $msgStmt->fetchAll();
+        $msgStmt = $pdo->prepare(
+            "SELECT cm.id, cm.sender_id, cm.message, cm.created_at,
+                    u.nama AS sender_name, u.role AS sender_role
+             FROM claim_messages cm
+             JOIN users u ON u.id = cm.sender_id
+             WHERE cm.claim_id = ?
+             ORDER BY cm.id ASC
+             LIMIT 200"
+        );
+        $msgStmt->execute([$claimId]);
+        $initialMessages = $msgStmt->fetchAll();
+    } catch (PDOException $e) {
+        $initialMessages = [];
+    }
 }
 
-$pageTitle = 'Chat Serah Terima — ' . $claim['item_title'];
-$backUrl = $isAdmin && !$isClaimer && !$isReporter
-    ? base_url('admin/verify_claims.php?status=approved')
-    : ($isClaimer ? base_url('claims/my_claims.php') : base_url('items/detail.php?id=' . (int) $claim['item_id']));
+$partnerId = $isReporter
+    ? (int) $claim['claimer_id']
+    : ($isClaimer ? (int) $claim['reporter_id'] : 0);
+$partnerName = $isReporter
+    ? $claim['claimer_name']
+    : ($isClaimer ? $claim['reporter_name'] : $claim['reporter_name'] . ' & ' . $claim['claimer_name']);
+$partnerRole = $isReporter ? 'Pengklaim' : ($isClaimer ? 'Pelapor' : 'Pantauan Admin');
+$partnerInitial = function_exists('mb_substr')
+    ? mb_strtoupper(mb_substr($partnerName, 0, 1))
+    : strtoupper(substr($partnerName, 0, 1));
 
+$pageTitle = 'Chat — ' . $claim['item_title'];
 $quickReplies = [
-    'Halo, kapan dan di mana kita bisa ketemuan?',
-    'Bisa ketemuan di Pos Satpam kampus?',
-    'Saya sudah di lokasi serah terima.',
-    'Terima kasih, barang sudah diterima dengan baik!',
+    'Halo, kapan & di mana bisa ketemuan?',
+    'Bisa di Pos Satpam kampus?',
+    'Saya sudah di lokasi.',
+    'Barang sudah diterima, terima kasih!',
 ];
-
-include __DIR__ . '/../includes/header.php';
 ?>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title><?= e($pageTitle) ?> - Lost &amp; Found Kampus</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" crossorigin="anonymous">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
+    <style>
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #e9eef5;
+            color: #1e293b;
+        }
+        .chat-app {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            height: 100dvh;
+            width: 100%;
+            max-width: 780px;
+            margin: 0 auto;
+            background: #f4f7fb;
+            box-shadow: 0 0 32px rgba(15, 23, 42, 0.08);
+        }
+        /* Topbar statis ala Shopee/Tokopedia */
+        .chat-topbar {
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            padding: 0.6rem 0.85rem;
+            background: #ffffff;
+            border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+            z-index: 10;
+        }
+        .chat-back-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            color: #1e293b;
+            text-decoration: none;
+            flex-shrink: 0;
+            transition: background 0.15s ease;
+        }
+        .chat-back-btn:hover {
+            background: rgba(15, 23, 42, 0.06);
+            color: #0f172a;
+        }
+        .chat-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: #1e3a5f;
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 0.9rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .chat-partner-name {
+            font-weight: 700;
+            font-size: 0.94rem;
+            line-height: 1.2;
+        }
+        .chat-partner-sub {
+            font-size: 0.74rem;
+            color: #64748b;
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+        .chat-online-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #16a34a;
+            display: inline-block;
+        }
+        .chat-icon-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: none;
+            background: transparent;
+            color: #475569;
+            flex-shrink: 0;
+        }
+        .chat-icon-btn:hover {
+            background: rgba(15, 23, 42, 0.06);
+            color: #0f172a;
+        }
 
-<style>
-    .chat-box-messages {
-        height: 380px;
-        overflow-y: auto;
-        background: #f8fafc;
-        border: 1px solid rgba(15, 23, 42, 0.08);
-        border-radius: 14px;
-        padding: 1rem;
-    }
-    .chat-bubble-row {
-        display: flex;
-        flex-direction: column;
-        margin-bottom: 0.75rem;
-    }
-    .chat-bubble-row.is-mine {
-        align-items: flex-end;
-    }
-    .chat-bubble-row.is-other {
-        align-items: flex-start;
-    }
-    .chat-bubble {
-        max-width: 78%;
-        padding: 0.65rem 0.9rem;
-        border-radius: 14px;
-        font-size: 0.93rem;
-        line-height: 1.45;
-        word-wrap: break-word;
-        white-space: pre-wrap;
-    }
-    .chat-bubble-row.is-mine .chat-bubble {
-        background: #1e3a5f;
-        color: #ffffff;
-        border-bottom-right-radius: 4px;
-    }
-    .chat-bubble-row.is-other .chat-bubble {
-        background: #ffffff;
-        color: #1e293b;
-        border: 1px solid rgba(15, 23, 42, 0.08);
-        border-bottom-left-radius: 4px;
-    }
-    .chat-meta {
-        font-size: 0.74rem;
-        color: #64748b;
-        margin-top: 0.25rem;
-        padding: 0 0.25rem;
-    }
-</style>
+        /* Slim Static Item Card tepat di bawah topbar */
+        .chat-item-banner {
+            flex-shrink: 0;
+            background: #ffffff;
+            border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+            padding: 0.45rem 0.85rem;
+            z-index: 9;
+        }
+        .chat-item-card {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            padding: 0.4rem 0.6rem;
+            border-radius: 10px;
+            background: #f8fafc;
+            border: 1px solid rgba(15, 23, 42, 0.08);
+            text-decoration: none;
+            color: inherit;
+            transition: background 0.15s ease;
+        }
+        .chat-item-card:hover {
+            background: #f1f5f9;
+            color: inherit;
+        }
+        .chat-item-thumb {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            object-fit: cover;
+            flex-shrink: 0;
+            background: #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.65rem;
+            color: #64748b;
+        }
+        .chat-item-title {
+            font-weight: 600;
+            font-size: 0.84rem;
+            line-height: 1.25;
+            color: #0f172a;
+        }
+        .chat-item-meta {
+            font-size: 0.72rem;
+            color: #64748b;
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            margin-top: 1px;
+        }
+        .chat-item-pill {
+            font-size: 0.66rem;
+            font-weight: 600;
+            padding: 0.1rem 0.4rem;
+            border-radius: 999px;
+        }
+        .chat-item-pill.is-lost {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+        .chat-item-pill.is-found {
+            background: #dcfce7;
+            color: #15803d;
+        }
+        .chat-item-detail-link {
+            font-size: 0.74rem;
+            font-weight: 600;
+            color: #1e3a5f;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <div>
-        <h1 class="h4 fw-bold mb-1">Chat Serah Terima</h1>
-        <p class="text-muted small mb-0">Koordinasikan waktu dan titik temu serah terima barang di area kampus.</p>
-    </div>
-    <a href="<?= e($backUrl) ?>" class="btn btn-mist-soft btn-sm">&larr; Kembali</a>
-</div>
+        /* Area Pesan (satu-satunya yang scroll) */
+        .chat-messages-area {
+            flex: 1 1 auto;
+            overflow-y: auto;
+            padding: 0.85rem 0.85rem 1rem;
+            -webkit-overflow-scrolling: touch;
+        }
+        .chat-safety-tip {
+            background: rgba(30, 58, 95, 0.06);
+            color: #334155;
+            font-size: 0.74rem;
+            line-height: 1.4;
+            text-align: center;
+            padding: 0.45rem 0.75rem;
+            border-radius: 10px;
+            margin: 0 auto 0.9rem;
+            max-width: 520px;
+        }
+        .chat-bubble-row {
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 0.65rem;
+        }
+        .chat-bubble-row.is-mine {
+            align-items: flex-end;
+        }
+        .chat-bubble-row.is-other {
+            align-items: flex-start;
+        }
+        .chat-bubble {
+            max-width: 80%;
+            padding: 0.55rem 0.85rem;
+            border-radius: 16px;
+            font-size: 0.9rem;
+            line-height: 1.42;
+            word-break: break-word;
+            white-space: pre-wrap;
+        }
+        .chat-bubble-row.is-mine .chat-bubble {
+            background: #1e3a5f;
+            color: #ffffff;
+            border-bottom-right-radius: 4px;
+        }
+        .chat-bubble-row.is-other .chat-bubble {
+            background: #ffffff;
+            color: #1e293b;
+            border: 1px solid rgba(15, 23, 42, 0.08);
+            border-bottom-left-radius: 4px;
+        }
+        .chat-bubble-row.is-sending .chat-bubble {
+            opacity: 0.7;
+        }
+        .chat-meta {
+            font-size: 0.69rem;
+            color: #64748b;
+            margin-top: 0.2rem;
+            padding: 0 0.25rem;
+        }
 
-<div class="row g-4">
-    <div class="col-12 col-lg-4">
-        <div class="card border-0 shadow-sm">
-            <?php if (!empty($claim['photo'])): ?>
-                <img src="<?= e(base_url('uploads/' . $claim['photo'])) ?>"
-                     class="card-img-top item-card-img"
-                     alt="<?= e($claim['item_title']) ?>">
-            <?php endif; ?>
-            <div class="card-body p-3 p-md-4">
-                <div class="d-flex flex-wrap gap-1 mb-2">
-                    <span class="badge <?= $claim['item_type'] === 'lost' ? 'bg-danger' : 'bg-success' ?>">
-                        <?= $claim['item_type'] === 'lost' ? 'Hilang' : 'Ditemukan' ?>
-                    </span>
-                    <span class="badge bg-secondary"><?= e($claim['category_name']) ?></span>
-                    <span class="badge bg-success">Klaim Disetujui</span>
+        /* Composer bawah statis */
+        .chat-composer-wrap {
+            flex-shrink: 0;
+            background: #ffffff;
+            border-top: 1px solid rgba(15, 23, 42, 0.08);
+            padding: 0.45rem 0.75rem calc(0.55rem + env(safe-area-inset-bottom, 0px));
+        }
+        .chat-quick-bar {
+            display: flex;
+            gap: 0.35rem;
+            overflow-x: auto;
+            padding-bottom: 0.45rem;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+        .chat-quick-bar::-webkit-scrollbar {
+            display: none;
+        }
+        .chat-quick-chip {
+            border: 1px solid rgba(30, 58, 95, 0.2);
+            background: #f8fafc;
+            color: #1e3a5f;
+            border-radius: 999px;
+            padding: 0.22rem 0.65rem;
+            font-size: 0.74rem;
+            font-weight: 500;
+            white-space: nowrap;
+            flex-shrink: 0;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+        .chat-quick-chip:hover {
+            background: #e2e8f0;
+        }
+        .chat-input-row {
+            display: flex;
+            align-items: flex-end;
+            gap: 0.5rem;
+        }
+        .chat-textarea {
+            flex: 1 1 auto;
+            resize: none;
+            border: 1px solid rgba(15, 23, 42, 0.14);
+            border-radius: 20px;
+            padding: 0.5rem 0.9rem;
+            font-size: 0.9rem;
+            line-height: 1.35;
+            max-height: 96px;
+            overflow-y: auto;
+            background: #f8fafc;
+            outline: none;
+        }
+        .chat-textarea:focus {
+            background: #ffffff;
+            border-color: #1e3a5f;
+            box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.1);
+        }
+        .chat-send-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: none;
+            background: #1e3a5f;
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: background 0.15s ease, opacity 0.15s ease;
+        }
+        .chat-send-btn:hover {
+            background: #152c49;
+        }
+        .chat-send-btn:disabled {
+            opacity: 0.55;
+        }
+    </style>
+</head>
+<body>
+    <div class="chat-app">
+        <!-- 1. Topbar Chat (Static) -->
+        <header class="chat-topbar">
+            <a href="<?= e(base_url('claims/pesan.php')) ?>" class="chat-back-btn" aria-label="Kembali ke Kotak Masuk" title="Kembali">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+            </a>
+            <div class="chat-avatar" aria-hidden="true"><?= e($partnerInitial) ?></div>
+            <div class="flex-grow-1 min-w-0">
+                <div class="chat-partner-name text-truncate"><?= e($partnerName) ?></div>
+                <div class="chat-partner-sub">
+                    <span><?= e($partnerRole) ?></span>
+                    <?php if ($chatActive): ?>
+                        <span>&middot;</span>
+                        <span class="chat-online-dot" aria-hidden="true"></span>
+                        <span>Aktif</span>
+                    <?php endif; ?>
                 </div>
-                <h2 class="h6 fw-bold mb-2"><?= e($claim['item_title']) ?></h2>
-                <div class="small text-muted mb-3">
-                    <div>Lokasi: <strong><?= e($claim['location_name']) ?></strong></div>
-                    <div>Pelapor: <strong><?= e($claim['reporter_name']) ?></strong></div>
-                    <div>Pengklaim: <strong><?= e($claim['claimer_name']) ?></strong></div>
-                </div>
-                <a href="<?= e(base_url('items/detail.php?id=' . (int) $claim['item_id'])) ?>"
-                   class="btn btn-outline-primary btn-sm w-100">
-                    Lihat Detail Barang
-                </a>
             </div>
+            <?php if ($partnerId > 0 && $partnerId !== $currentUserId): ?>
+                <button type="button"
+                        class="chat-icon-btn text-danger"
+                        data-bs-toggle="modal"
+                        data-bs-target="#reportPartnerModal"
+                        title="Laporkan Pengguna"
+                        aria-label="Laporkan Pengguna">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+                </button>
+            <?php endif; ?>
+        </header>
+
+        <!-- 2. Card Barang Tipis (Static, tidak ikut scroll) -->
+        <div class="chat-item-banner">
+            <a href="<?= e(base_url('items/detail.php?id=' . (int) $claim['item_id'])) ?>" class="chat-item-card" title="Lihat detail barang">
+                <?php if (!empty($claim['photo'])): ?>
+                    <img src="<?= e(base_url('uploads/' . $claim['photo'])) ?>"
+                         alt="<?= e($claim['item_title']) ?>"
+                         class="chat-item-thumb">
+                <?php else: ?>
+                    <div class="chat-item-thumb">Foto</div>
+                <?php endif; ?>
+                <div class="flex-grow-1 min-w-0">
+                    <div class="chat-item-title text-truncate"><?= e($claim['item_title']) ?></div>
+                    <div class="chat-item-meta text-truncate">
+                        <span class="chat-item-pill <?= $claim['item_type'] === 'lost' ? 'is-lost' : 'is-found' ?>">
+                            <?= $claim['item_type'] === 'lost' ? 'Hilang' : 'Ditemukan' ?>
+                        </span>
+                        <span class="text-truncate"><?= e($claim['location_name']) ?></span>
+                    </div>
+                </div>
+                <span class="chat-item-detail-link">Detail &rsaquo;</span>
+            </a>
         </div>
 
-        <div class="alert alert-info small mt-3 mb-0">
-            <strong>Tips Serah Terima Aman:</strong><br>
-            Usahakan bertemu di titik ramai kampus (Pos Satpam / Sekretariat) dan tunjukkan KTM atau identitas saat serah terima.
-        </div>
-    </div>
+        <!-- 3. Area Pesan (Scrollable) -->
+        <main id="chatMessages" class="chat-messages-area" aria-live="polite">
+            <?php if ($flash = get_flash()): ?>
+                <div class="alert alert-<?= e($flash['type']) ?> py-2 px-3 small mb-2">
+                    <?= e($flash['message']) ?>
+                </div>
+            <?php endif; ?>
+            <?php if (!$chatActive): ?>
+                <div class="alert alert-warning small m-2">
+                    Chat serah terima hanya aktif setelah klaim berstatus <strong>Disetujui (approved)</strong> oleh admin.
+                </div>
+            <?php else: ?>
+                <div class="chat-safety-tip">
+                    Koordinasikan waktu &amp; tempat serah terima di area ramai kampus (Pos Satpam / Sekretariat) dan tunjukkan KTM.
+                </div>
 
-    <div class="col-12 col-lg-8">
-        <div class="card border-0 shadow-sm">
-            <div class="card-body p-3 p-md-4">
-                <?php if (!$chatActive): ?>
-                    <div class="alert alert-warning mb-0">
-                        Chat serah terima hanya tersedia setelah klaim berstatus <strong>Disetujui (approved)</strong> oleh admin.
+                <?php if (empty($initialMessages)): ?>
+                    <div id="chatEmptyState" class="text-center text-muted small py-5 px-3">
+                        Belum ada pesan. Mulai percakapan untuk janjian serah terima barang ini.
                     </div>
                 <?php else: ?>
-                    <div id="chatMessages" class="chat-box-messages mb-3" aria-live="polite">
-                        <?php if (empty($initialMessages)): ?>
-                            <div id="chatEmptyState" class="text-center text-muted small py-5">
-                                Belum ada pesan. Mulai percakapan untuk menentukan waktu &amp; lokasi serah terima.
+                    <?php foreach ($initialMessages as $msg): ?>
+                        <?php
+                        $senderId = (int) $msg['sender_id'];
+                        $isMine   = ($senderId === $currentUserId);
+                        if ($senderId === (int) $claim['reporter_id']) {
+                            $roleLabel = 'Pelapor';
+                        } elseif ($senderId === (int) $claim['claimer_id']) {
+                            $roleLabel = 'Pengklaim';
+                        } elseif (($msg['sender_role'] ?? '') === 'admin') {
+                            $roleLabel = 'Admin';
+                        } else {
+                            $roleLabel = 'Pengguna';
+                        }
+                        ?>
+                        <div class="chat-bubble-row <?= $isMine ? 'is-mine' : 'is-other' ?>" data-msg-id="<?= (int) $msg['id'] ?>">
+                            <div class="chat-bubble"><?= e($msg['message']) ?></div>
+                            <div class="chat-meta">
+                                <?= $isMine ? 'Anda' : e($msg['sender_name']) ?> (<?= e($roleLabel) ?>) &middot; <?= e(date('d/m H:i', strtotime($msg['created_at']))) ?>
                             </div>
-                        <?php else: ?>
-                            <?php foreach ($initialMessages as $msg): ?>
-                                <?php
-                                $senderId = (int) $msg['sender_id'];
-                                $isMine   = ($senderId === $currentUserId);
-                                if ($senderId === (int) $claim['reporter_id']) {
-                                    $roleLabel = 'Pelapor';
-                                } elseif ($senderId === (int) $claim['claimer_id']) {
-                                    $roleLabel = 'Pengklaim';
-                                } elseif (($msg['sender_role'] ?? '') === 'admin') {
-                                    $roleLabel = 'Admin';
-                                } else {
-                                    $roleLabel = 'Pengguna';
-                                }
-                                ?>
-                                <div class="chat-bubble-row <?= $isMine ? 'is-mine' : 'is-other' ?>" data-msg-id="<?= (int) $msg['id'] ?>">
-                                    <div class="chat-bubble"><?= e($msg['message']) ?></div>
-                                    <div class="chat-meta">
-                                        <?= $isMine ? 'Anda' : e($msg['sender_name']) ?> (<?= e($roleLabel) ?>) &middot; <?= e(date('d/m H:i', strtotime($msg['created_at']))) ?>
-                                    </div>
-                                </div>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
-                    </div>
-
-                    <div class="d-flex flex-wrap gap-1 mb-2">
-                        <?php foreach ($quickReplies as $qr): ?>
-                            <button type="button"
-                                    class="btn btn-mist-soft btn-sm py-1 px-2 js-quick-reply"
-                                    data-text="<?= e($qr) ?>">
-                                <?= e($qr) ?>
-                            </button>
-                        <?php endforeach; ?>
-                    </div>
-
-                    <div id="chatErrorAlert" class="alert alert-danger py-2 small d-none mb-2"></div>
-
-                    <form id="chatForm" class="d-flex gap-2 align-items-end">
-                        <?= csrfInput() ?>
-                        <input type="hidden" name="claim_id" value="<?= (int) $claimId ?>">
-                        <textarea id="chatInput"
-                                  name="message"
-                                  rows="2"
-                                  maxlength="1000"
-                                  class="form-control"
-                                  placeholder="Tulis pesan untuk koordinasi serah terima..."
-                                  required></textarea>
-                        <button type="submit" id="chatSendBtn" class="btn btn-primary px-3 flex-shrink-0">
-                            Kirim
-                        </button>
-                    </form>
+                        </div>
+                    <?php endforeach; ?>
                 <?php endif; ?>
+            <?php endif; ?>
+        </main>
+
+        <!-- 4. Input Bar Bawah (Static) -->
+        <?php if ($chatActive): ?>
+            <footer class="chat-composer-wrap">
+                <div class="chat-quick-bar" aria-label="Pesan cepat">
+                    <?php foreach ($quickReplies as $qr): ?>
+                        <button type="button" class="chat-quick-chip js-quick-reply" data-text="<?= e($qr) ?>">
+                            <?= e($qr) ?>
+                        </button>
+                    <?php endforeach; ?>
+                </div>
+
+                <div id="chatErrorAlert" class="alert alert-danger py-1 px-2 small d-none mb-2"></div>
+
+                <form id="chatForm" method="post" action="<?= e(base_url('claims/pesan_api.php')) ?>" class="chat-input-row">
+                    <?= csrfInput() ?>
+                    <input type="hidden" name="claim_id" value="<?= (int) $claimId ?>">
+                    <textarea id="chatInput"
+                              name="message"
+                              rows="1"
+                              maxlength="1000"
+                              class="chat-textarea"
+                              placeholder="Tulis pesan..."
+                              required></textarea>
+                    <button type="submit" id="chatSendBtn" class="chat-send-btn" aria-label="Kirim pesan" title="Kirim">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                    </button>
+                </form>
+            </footer>
+        <?php endif; ?>
+    </div>
+
+<?php if ($partnerId > 0 && $partnerId !== $currentUserId): ?>
+<div class="modal fade" id="reportPartnerModal" tabindex="-1" aria-labelledby="reportPartnerModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" action="<?= e(base_url('reports/submit.php')) ?>" class="modal-content">
+            <?= csrfInput() ?>
+            <input type="hidden" name="target_type" value="user">
+            <input type="hidden" name="target_id" value="<?= (int) $partnerId ?>">
+            <input type="hidden" name="redirect_to" value="<?= e('claims/pesan.php?claim_id=' . (int) $claimId) ?>">
+            <div class="modal-header">
+                <h2 class="modal-title h6 fw-bold" id="reportPartnerModalLabel">Laporkan Pengguna</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
             </div>
-        </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-3">Laporkan <strong><?= e($partnerName) ?></strong> ke admin jika ada pelanggaran saat koordinasi serah terima.</p>
+                <div class="mb-3">
+                    <label for="reportPartnerReason" class="form-label small fw-semibold">Alasan</label>
+                    <select id="reportPartnerReason" name="reason" class="form-select form-select-sm" required>
+                        <option value="">-- Pilih alasan --</option>
+                        <option value="Meminta uang tebusan / pemerasan">Meminta uang tebusan / pemerasan</option>
+                        <option value="Kata kasar / pelecehan di chat">Kata kasar / pelecehan di chat</option>
+                        <option value="Tidak kooperatif / mengingkari serah terima">Tidak kooperatif / mengingkari serah terima</option>
+                        <option value="Indikasi penipuan">Indikasi penipuan</option>
+                        <option value="Lainnya">Lainnya</option>
+                    </select>
+                </div>
+                <div class="mb-0">
+                    <label for="reportPartnerDesc" class="form-label small fw-semibold">Keterangan</label>
+                    <textarea id="reportPartnerDesc" name="description" rows="3" maxlength="1000" class="form-control form-control-sm" placeholder="Ceritakan kronologi singkat..." required></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-mist-soft btn-sm" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-danger btn-sm">Kirim Laporan</button>
+            </div>
+        </form>
     </div>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<?php endif; ?>
 
 <?php if ($chatActive): ?>
 <script>
 (function () {
-    var box       = document.getElementById('chatMessages');
-    var form      = document.getElementById('chatForm');
-    var input     = document.getElementById('chatInput');
-    var sendBtn   = document.getElementById('chatSendBtn');
-    var errAlert  = document.getElementById('chatErrorAlert');
-    var claimId   = <?= (int) $claimId ?>;
-    var apiUrl    = <?= json_encode(base_url('claims/pesan_api.php')) ?>;
-    var lastMsgId = <?= !empty($initialMessages) ? (int) end($initialMessages)['id'] : 0 ?>;
-    var isSending = false;
+    var box        = document.getElementById('chatMessages');
+    var form       = document.getElementById('chatForm');
+    var input      = document.getElementById('chatInput');
+    var sendBtn    = document.getElementById('chatSendBtn');
+    var errAlert   = document.getElementById('chatErrorAlert');
+    var claimId    = <?= (int) $claimId ?>;
+    var csrfToken  = <?= json_encode(generateCsrfToken()) ?>;
+    var apiUrl     = <?= json_encode(base_url('claims/pesan_api.php')) ?>;
+    var lastMsgId  = <?= !empty($initialMessages) ? (int) end($initialMessages)['id'] : 0 ?>;
+    var isFetching = false;
+    var pollTimer  = null;
+    var tempSeq    = 0;
 
     function scrollToBottom() {
         box.scrollTop = box.scrollHeight;
+    }
+
+    function autoResizeInput() {
+        input.style.height = 'auto';
+        input.style.height = Math.min(input.scrollHeight, 96) + 'px';
     }
 
     function showError(msg) {
@@ -285,16 +883,12 @@ include __DIR__ . '/../includes/header.php';
         errAlert.classList.remove('d-none');
     }
 
-    function appendMessage(msg) {
-        if (!msg || !msg.id) return;
-        if (box.querySelector('[data-msg-id="' + msg.id + '"]')) return;
-
-        var emptyState = document.getElementById('chatEmptyState');
-        if (emptyState) emptyState.remove();
-
+    function buildBubbleRow(msg, isTemp) {
         var row = document.createElement('div');
-        row.className = 'chat-bubble-row ' + (msg.is_mine ? 'is-mine' : 'is-other');
-        row.setAttribute('data-msg-id', String(msg.id));
+        row.className = 'chat-bubble-row ' + (msg.is_mine ? 'is-mine' : 'is-other') + (isTemp ? ' is-sending' : '');
+        if (!isTemp && msg.id) {
+            row.setAttribute('data-msg-id', String(msg.id));
+        }
 
         var bubble = document.createElement('div');
         bubble.className = 'chat-bubble';
@@ -302,87 +896,181 @@ include __DIR__ . '/../includes/header.php';
 
         var meta = document.createElement('div');
         meta.className = 'chat-meta';
-        var who = msg.is_mine ? 'Anda' : msg.sender_name;
-        meta.textContent = who + ' (' + msg.sender_role_label + ') · ' + msg.time_label;
+        if (isTemp) {
+            meta.textContent = 'Anda · Mengirim...';
+        } else {
+            var who = msg.is_mine ? 'Anda' : msg.sender_name;
+            meta.textContent = who + ' (' + msg.sender_role_label + ') · ' + msg.time_label + (msg.is_mine ? ' ✓' : '');
+        }
 
         row.appendChild(bubble);
         row.appendChild(meta);
-        box.appendChild(row);
+        return row;
+    }
+
+    function appendMessage(msg) {
+        if (!msg || !msg.id) return;
+        if (box.querySelector('[data-msg-id="' + msg.id + '"]')) return;
+
+        var emptyState = document.getElementById('chatEmptyState');
+        if (emptyState) emptyState.remove();
+
+        var nearBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 120;
+        box.appendChild(buildBubbleRow(msg, false));
 
         if (msg.id > lastMsgId) {
             lastMsgId = msg.id;
         }
-        scrollToBottom();
+        if (msg.is_mine || nearBottom) {
+            scrollToBottom();
+        }
+    }
+
+    function parseJsonResponse(res) {
+        return res.text().then(function (rawText) {
+            var data = null;
+            try {
+                data = JSON.parse(rawText);
+            } catch (e) {
+                throw new Error('Respons server tidak valid (HTTP ' + res.status + ').');
+            }
+            if (!res.ok || !data || !data.ok) {
+                throw new Error((data && data.error) ? data.error : ('Gagal memproses permintaan (HTTP ' + res.status + ').'));
+            }
+            return data;
+        });
+    }
+
+    function scheduleNextPoll() {
+        if (pollTimer) clearTimeout(pollTimer);
+        if (document.hidden) return;
+        pollTimer = setTimeout(fetchNewMessages, 1500);
     }
 
     function fetchNewMessages() {
-        fetch(apiUrl + '?claim_id=' + encodeURIComponent(claimId) + '&after_id=' + encodeURIComponent(lastMsgId), {
+        if (isFetching || document.hidden) {
+            scheduleNextPoll();
+            return;
+        }
+        isFetching = true;
+        var url = apiUrl + '?claim_id=' + encodeURIComponent(claimId) + '&after_id=' + encodeURIComponent(lastMsgId);
+        fetch(url, {
+            method: 'GET',
+            credentials: 'same-origin',
             headers: { 'Accept': 'application/json' }
         })
-        .then(function (res) { return res.json(); })
+        .then(parseJsonResponse)
         .then(function (data) {
-            if (data && data.ok && Array.isArray(data.messages)) {
+            if (Array.isArray(data.messages)) {
                 data.messages.forEach(appendMessage);
             }
         })
         .catch(function () {
-            // Abaikan sementara jika koneksi polling terputus
+            // Abaikan sementara jika polling gagal sesaat
+        })
+        .finally(function () {
+            isFetching = false;
+            scheduleNextPoll();
+        });
+    }
+
+    function sendMessage() {
+        var text = input.value.trim();
+        if (!text) {
+            input.focus();
+            return;
+        }
+
+        showError('');
+
+        // Optimistic UI: langsung tampilkan pesan seketika
+        var emptyState = document.getElementById('chatEmptyState');
+        if (emptyState) emptyState.remove();
+
+        tempSeq += 1;
+        var tempRow = buildBubbleRow({ is_mine: true, message: text }, true);
+        tempRow.setAttribute('data-temp-id', String(tempSeq));
+        box.appendChild(tempRow);
+        scrollToBottom();
+
+        input.value = '';
+        autoResizeInput();
+
+        var bodyParams = new URLSearchParams();
+        bodyParams.append('csrf_token', csrfToken);
+        bodyParams.append('claim_id', String(claimId));
+        bodyParams.append('message', text);
+
+        fetch(apiUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'
+            },
+            body: bodyParams.toString()
+        })
+        .then(parseJsonResponse)
+        .then(function (data) {
+            if (data.message && data.message.id) {
+                var confirmed = buildBubbleRow(data.message, false);
+                if (tempRow.parentNode) {
+                    tempRow.parentNode.replaceChild(confirmed, tempRow);
+                } else {
+                    appendMessage(data.message);
+                }
+                if (data.message.id > lastMsgId) {
+                    lastMsgId = data.message.id;
+                }
+            } else {
+                if (tempRow.parentNode) tempRow.remove();
+                fetchNewMessages();
+            }
+        })
+        .catch(function (err) {
+            if (tempRow.parentNode) tempRow.remove();
+            if (!input.value.trim()) {
+                input.value = text;
+                autoResizeInput();
+            }
+            showError(err && err.message ? err.message : 'Gagal mengirim pesan. Coba lagi.');
         });
     }
 
     document.querySelectorAll('.js-quick-reply').forEach(function (btn) {
         btn.addEventListener('click', function () {
             input.value = btn.getAttribute('data-text') || '';
+            autoResizeInput();
             input.focus();
         });
     });
 
+    input.addEventListener('input', autoResizeInput);
+
     input.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' && !e.shiftKey) {
+        if (window.innerWidth >= 768 && e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
-            form.dispatchEvent(new Event('submit', { cancelable: true }));
+            sendMessage();
         }
     });
 
     form.addEventListener('submit', function (e) {
         e.preventDefault();
-        if (isSending) return;
+        sendMessage();
+    });
 
-        var text = input.value.trim();
-        if (!text) return;
-
-        isSending = true;
-        sendBtn.disabled = true;
-        showError('');
-
-        var formData = new FormData(form);
-        fetch(apiUrl, {
-            method: 'POST',
-            body: formData
-        })
-        .then(function (res) { return res.json(); })
-        .then(function (data) {
-            if (data && data.ok && data.message) {
-                appendMessage(data.message);
-                input.value = '';
-            } else {
-                showError((data && data.error) ? data.error : 'Gagal mengirim pesan.');
-            }
-        })
-        .catch(function () {
-            showError('Terjadi kesalahan jaringan saat mengirim pesan.');
-        })
-        .finally(function () {
-            isSending = false;
-            sendBtn.disabled = false;
-            input.focus();
-        });
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) {
+            fetchNewMessages();
+        } else if (pollTimer) {
+            clearTimeout(pollTimer);
+        }
     });
 
     scrollToBottom();
-    setInterval(fetchNewMessages, 3500);
+    scheduleNextPoll();
 })();
 </script>
 <?php endif; ?>
-
-<?php include __DIR__ . '/../includes/footer.php'; ?>
+</body>
+</html>
