@@ -284,6 +284,23 @@ body.sidebar-open .serene-sidebar {
     background-color: rgba(185, 216, 255, 0.50);
 }
 
+.nav-unread-badge {
+    position: absolute;
+    top: 3px;
+    right: calc(50% - 18px);
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background-color: #DC3545;
+    color: #FFFFFF;
+    font-size: 0.62rem;
+    font-weight: 700;
+    line-height: 17px;
+    text-align: center;
+    box-shadow: 0 2px 6px rgba(220, 53, 69, 0.35);
+}
+
 @media (max-width: 350px) {
     .serene-bottom-nav {
         left: 0.5rem;

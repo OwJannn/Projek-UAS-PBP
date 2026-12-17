@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/init.php';
+require_once __DIR__ . '/../includes/otp_service.php';
 wajibLogin();
 
 $currentUserId = (int) $_SESSION['user_id'];
@@ -276,8 +277,8 @@ $stmt = $pdo->prepare(
     "SELECT c.id, c.item_id, c.user_id AS claimer_id, c.status AS claim_status, c.created_at AS claim_created_at,
             i.user_id AS reporter_id, i.title AS item_title, i.type AS item_type, i.status AS item_status, i.photo,
             cat.name AS category_name, loc.name AS location_name,
-            claimer.nama AS claimer_name,
-            reporter.nama AS reporter_name
+            claimer.nama AS claimer_name, claimer.email AS claimer_email,
+            reporter.nama AS reporter_name, reporter.email AS reporter_email
      FROM claims c
      JOIN items i ON i.id = c.item_id
      JOIN categories cat ON cat.id = i.category_id
@@ -314,6 +315,53 @@ if (!$isClaimer && !$isReporter && !$isAdmin) {
 }
 
 $chatActive      = ($claim['claim_status'] === 'approved');
+$isHandoverDone  = ($claim['item_status'] === 'closed');
+
+// Proses Konfirmasi Serah Terima Selesai
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'confirm_handover') {
+    verifyCsrfToken();
+    if ($chatActive && !$isHandoverDone) {
+        try {
+            $pdo->beginTransaction();
+            $pdo->prepare("UPDATE items SET status = 'closed' WHERE id = ?")
+                ->execute([(int) $claim['item_id']]);
+
+            $actorName = $_SESSION['nama'] ?? 'Pengguna';
+            $sysMsg    = '[Konfirmasi Serah Terima] ' . $actorName . ' menandai barang sudah diterima & serah terima selesai.';
+            $pdo->prepare("INSERT INTO claim_messages (claim_id, sender_id, message, is_read) VALUES (?, ?, ?, 0)")
+                ->execute([$claimId, $currentUserId, $sysMsg]);
+            $pdo->commit();
+
+            // Kirim email notifikasi singkat ke pihak lawan
+            $targetEmail = $isReporter ? (string) ($claim['claimer_email'] ?? '') : (string) ($claim['reporter_email'] ?? '');
+            $targetName  = $isReporter ? (string) $claim['claimer_name'] : (string) $claim['reporter_name'];
+            if ($targetEmail !== '') {
+                $safeTitle = htmlspecialchars((string) $claim['item_title'], ENT_QUOTES, 'UTF-8');
+                $safeActor = htmlspecialchars((string) $actorName, ENT_QUOTES, 'UTF-8');
+                sendNotificationEmail(
+                    $targetEmail,
+                    $targetName,
+                    'Serah Terima Selesai: ' . (string) $claim['item_title'],
+                    'Serah Terima Barang Dikonfirmasi Selesai',
+                    '<p style="margin:0 0 10px;"><strong>' . $safeActor . '</strong> telah mengonfirmasi bahwa serah terima untuk barang <strong>' . $safeTitle . '</strong> sudah selesai.</p>'
+                    . '<p style="margin:0;">Terima kasih telah menggunakan Lost &amp; Found Kampus.</p>',
+                    'Lihat Riwayat Chat',
+                    public_url('claims/pesan.php?claim_id=' . (int) $claimId)
+                );
+            }
+
+            set_flash('success', 'Serah terima dikonfirmasi selesai! Status barang diperbarui menjadi Selesai.');
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            set_flash('danger', 'Gagal mengonfirmasi serah terima.');
+        }
+    }
+    header('Location: ' . base_url('claims/pesan.php?claim_id=' . (int) $claimId));
+    exit;
+}
+
 $initialMessages = [];
 
 if ($chatActive) {
@@ -729,6 +777,27 @@ $quickReplies = [
                 </div>
                 <span class="chat-item-detail-link">Detail &rsaquo;</span>
             </a>
+
+            <?php if ($chatActive): ?>
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2 pt-2 border-top border-secondary-subtle">
+                    <?php if ($isHandoverDone): ?>
+                        <span class="badge bg-success-subtle text-success-emphasis px-3 py-2 rounded-pill small">
+                            &#10003; Serah Terima Selesai
+                        </span>
+                        <span class="small text-muted">Status barang sudah ditutup.</span>
+                    <?php else: ?>
+                        <span class="small text-muted">Sudah bertemu &amp; serah terima barang?</span>
+                        <form method="POST" action="" class="m-0"
+                              onsubmit="return confirm('Konfirmasi bahwa barang sudah diterima dan serah terima selesai?');">
+                            <?= csrfInput() ?>
+                            <input type="hidden" name="action" value="confirm_handover">
+                            <button type="submit" class="btn btn-success btn-sm rounded-pill px-3">
+                                &#10003; Serah Terima Selesai
+                            </button>
+                        </form>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
         </div>
 
         <!-- 3. Area Pesan (Scrollable) -->

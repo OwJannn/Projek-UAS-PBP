@@ -120,6 +120,14 @@ if ($isLoggedIn && isset($pdo)) {
             <span>Lapor</span>
         </a>
 
+        <a class="bottom-nav-item position-relative <?= $isMyClaims ? 'active' : '' ?>" href="<?= e(base_url('claims/pesan.php')) ?>">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span>Chat</span>
+            <?php if ($unreadChatCount > 0): ?>
+                <span class="nav-unread-badge" aria-label="<?= $unreadChatCount ?> pesan belum dibaca"><?= $unreadChatCount > 99 ? '99+' : $unreadChatCount ?></span>
+            <?php endif; ?>
+        </a>
+
         <?php if ($isAdmin): ?>
             <a class="bottom-nav-item <?= $isAdminPage ? 'active' : '' ?>" href="<?= e(base_url('admin/index.php')) ?>">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-3z"/></svg>

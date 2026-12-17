@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/init.php';
+require_once __DIR__ . '/../includes/otp_service.php';
 
 $itemId = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 $item = null;
@@ -88,6 +89,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $pdo->commit();
+
+            // Kirim notifikasi email otomatis ke pelapor barang
+            try {
+                $repStmt = $pdo->prepare("SELECT nama, email FROM users WHERE id = ? LIMIT 1");
+                $repStmt->execute([(int) $item['user_id']]);
+                $reporter = $repStmt->fetch();
+                if ($reporter && !empty($reporter['email'])) {
+                    $claimerName = $_SESSION['nama'] ?? 'Pengguna';
+                    $safeTitle   = htmlspecialchars((string) $item['title'], ENT_QUOTES, 'UTF-8');
+                    $safeClaimer = htmlspecialchars((string) $claimerName, ENT_QUOTES, 'UTF-8');
+                    sendNotificationEmail(
+                        (string) $reporter['email'],
+                        (string) $reporter['nama'],
+                        'Klaim Baru Masuk: ' . (string) $item['title'],
+                        'Ada Klaim Baru untuk Laporan Barangmu',
+                        '<p style="margin:0 0 10px;"><strong>' . $safeClaimer . '</strong> baru saja mengajukan klaim untuk barang <strong>' . $safeTitle . '</strong>.</p>'
+                        . '<p style="margin:0;">Klaim saat ini sedang menunggu verifikasi dari admin. Kamu akan mendapat notifikasi lagi setelah klaim disetujui.</p>',
+                        'Lihat Detail Barang',
+                        public_url('items/detail.php?id=' . (int) $itemId)
+                    );
+                }
+            } catch (Throwable $mailEx) {
+                // Abaikan error email
+            }
+
             set_flash('success', 'Klaim berhasil dikirim dan menunggu verifikasi.');
             header('Location: ' . base_url('claims/my_claims.php'));
             exit;
