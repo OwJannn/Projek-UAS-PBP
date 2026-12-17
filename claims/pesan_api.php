@@ -1,6 +1,7 @@
 <?php
 ob_start();
 require_once __DIR__ . '/../includes/init.php';
+require_once __DIR__ . '/../includes/chat_upload_helper.php';
 
 function sendChatJson(array $payload, int $statusCode = 200): void
 {
@@ -27,13 +28,20 @@ function formatChatMessageRow(array $row, array $claim, int $currentUserId): arr
         $roleLabel = 'Pengguna';
     }
 
+    $attachmentUrl = !empty($row['attachment']) ? base_url('uploads/' . ltrim((string) $row['attachment'], '/')) : null;
+    $hasLocation   = isset($row['latitude'], $row['longitude']) && $row['latitude'] !== null && $row['longitude'] !== null;
+
     return [
         'id'                => (int) $row['id'],
         'sender_id'         => $senderId,
         'sender_name'       => (string) $row['sender_name'],
         'sender_role_label' => $roleLabel,
         'is_mine'           => ($senderId === $currentUserId),
-        'message'           => (string) $row['message'],
+        'message'           => (string) ($row['message'] ?? ''),
+        'attachment_url'    => $attachmentUrl,
+        'latitude'          => $hasLocation ? (float) $row['latitude'] : null,
+        'longitude'         => $hasLocation ? (float) $row['longitude'] : null,
+        'location_label'    => $hasLocation ? (string) ($row['location_label'] ?? 'Lokasi Terkini') : null,
         'time_label'        => date('d/m H:i', strtotime($row['created_at'])),
     ];
 }
@@ -93,23 +101,52 @@ try {
         $rawMessage = $_POST['message'] ?? '';
         $message    = is_string($rawMessage) ? trim($rawMessage) : '';
 
-        if ($message === '') {
-            sendChatJson(['ok' => false, 'error' => 'Pesan tidak boleh kosong.'], 422);
-        }
-
         $length = function_exists('mb_strlen') ? mb_strlen($message) : strlen($message);
         if ($length > 1000) {
             sendChatJson(['ok' => false, 'error' => 'Pesan maksimal 1000 karakter.'], 422);
         }
 
+        // Validasi opsional koordinat shareloc
+        $lat = null;
+        $lng = null;
+        $locLabel = null;
+        if (isset($_POST['latitude'], $_POST['longitude']) && $_POST['latitude'] !== '' && $_POST['longitude'] !== '') {
+            $parsedLat = filter_var($_POST['latitude'], FILTER_VALIDATE_FLOAT);
+            $parsedLng = filter_var($_POST['longitude'], FILTER_VALIDATE_FLOAT);
+            if ($parsedLat === false || $parsedLng === false || $parsedLat < -90 || $parsedLat > 90 || $parsedLng < -180 || $parsedLng > 180) {
+                sendChatJson(['ok' => false, 'error' => 'Koordinat lokasi tidak valid.'], 422);
+            }
+            $lat = round($parsedLat, 7);
+            $lng = round($parsedLng, 7);
+            $rawLbl = trim((string) ($_POST['location_label'] ?? ''));
+            $locLabel = $rawLbl !== ''
+                ? (function_exists('mb_substr') ? mb_substr($rawLbl, 0, 150) : substr($rawLbl, 0, 150))
+                : 'Lokasi Serah Terima';
+        }
+
+        // Validasi opsional lampiran foto/media
+        $attachmentPath = null;
+        if (!empty($_FILES['media'])) {
+            $uploadRes = handleChatMediaUpload($_FILES['media'], 'chat');
+            if (!$uploadRes['ok']) {
+                sendChatJson(['ok' => false, 'error' => $uploadRes['error'] ?? 'Gagal mengunggah media.'], 422);
+            }
+            $attachmentPath = $uploadRes['path'] ?? null;
+        }
+
+        if ($message === '' && $attachmentPath === null && ($lat === null || $lng === null)) {
+            sendChatJson(['ok' => false, 'error' => 'Kirim minimal pesan teks, foto, atau lokasi.'], 422);
+        }
+
         $ins = $pdo->prepare(
-            "INSERT INTO claim_messages (claim_id, sender_id, message) VALUES (?, ?, ?)"
+            "INSERT INTO claim_messages (claim_id, sender_id, message, attachment, latitude, longitude, location_label)
+             VALUES (?, ?, ?, ?, ?, ?, ?)"
         );
-        $ins->execute([$claimId, $currentUserId, $message]);
+        $ins->execute([$claimId, $currentUserId, $message, $attachmentPath, $lat, $lng, $locLabel]);
         $newId = (int) $pdo->lastInsertId();
 
         $fetch = $pdo->prepare(
-            "SELECT cm.id, cm.sender_id, cm.message, cm.created_at,
+            "SELECT cm.id, cm.sender_id, cm.message, cm.attachment, cm.latitude, cm.longitude, cm.location_label, cm.created_at,
                     u.nama AS sender_name, u.role AS sender_role
              FROM claim_messages cm
              JOIN users u ON u.id = cm.sender_id
@@ -139,7 +176,7 @@ try {
     $markRead->execute([$claimId, $currentUserId]);
 
     $stmt = $pdo->prepare(
-        "SELECT cm.id, cm.sender_id, cm.message, cm.created_at,
+        "SELECT cm.id, cm.sender_id, cm.message, cm.attachment, cm.latitude, cm.longitude, cm.location_label, cm.created_at,
                 u.nama AS sender_name, u.role AS sender_role
          FROM claim_messages cm
          JOIN users u ON u.id = cm.sender_id
@@ -160,8 +197,8 @@ try {
         'messages' => $messages,
     ]);
 } catch (PDOException $e) {
-    $msg = ($e->getCode() === '42S02')
-        ? 'Tabel chat belum dibuat di database. Jalankan migrasi database/004_claim_messages.sql terlebih dahulu.'
+    $msg = ($e->getCode() === '42S02' || $e->getCode() === '42S22')
+        ? 'Struktur tabel chat belum terbaru. Jalankan migrasi database/007_chat_media_and_shareloc.sql terlebih dahulu.'
         : 'Terjadi kesalahan database saat memproses chat.';
     sendChatJson(['ok' => false, 'error' => $msg], 500);
 } catch (Throwable $e) {

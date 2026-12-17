@@ -247,7 +247,7 @@ if ($actingAsAdmin) {
 }
 
 $mStmt = $pdo->prepare(
-    "SELECT sm.id, sm.sender_type, sm.sender_id, sm.message, sm.created_at, u.nama AS sender_name
+    "SELECT sm.id, sm.sender_type, sm.sender_id, sm.message, sm.attachment, sm.created_at, u.nama AS sender_name
      FROM support_messages sm
      LEFT JOIN users u ON u.id = sm.sender_id
      WHERE sm.ticket_id = ?
@@ -411,12 +411,15 @@ $curStatusLabel = $statusLabels[$ticket['status']] ?? $ticket['status'];
         .cs-bubble-row.is-other { align-items: flex-start; }
         .cs-bubble-row.is-system { align-items: center; }
         .cs-bubble {
-            max-width: 82%;
-            padding: 0.6rem 0.95rem;
+            width: fit-content;
+            max-width: 78%;
+            padding: 0.58rem 0.9rem;
             border-radius: 1.15rem;
             font-size: 0.9rem;
             line-height: 1.45;
             word-break: break-word;
+        }
+        .cs-text {
             white-space: pre-wrap;
         }
         .cs-bubble-row.is-mine .cs-bubble {
@@ -512,6 +515,98 @@ $curStatusLabel = $statusLabels[$ticket['status']] ?? $ticket['status'];
         }
         .cs-send-btn:hover { background: var(--mist-accent-hover); transform: translateY(-1px); }
         .cs-send-btn:disabled { opacity: 0.55; }
+        .cs-attach-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: none;
+            background: #F0F3F8;
+            color: var(--mist-ink);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+        .cs-attach-btn:hover { background: var(--mist-sky); color: var(--mist-accent-hover); }
+        .cs-media-preview {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            padding: 0.4rem 0.6rem;
+            margin-bottom: 0.45rem;
+            background: #F4F7FC;
+            border-radius: 0.85rem;
+            font-size: 0.78rem;
+        }
+        .cs-media-preview img {
+            width: 44px;
+            height: 44px;
+            border-radius: 8px;
+            object-fit: cover;
+            flex-shrink: 0;
+        }
+        .cs-media-img {
+            display: block;
+            max-width: 220px;
+            max-height: 240px;
+            width: 100%;
+            border-radius: 10px;
+            object-fit: cover;
+            cursor: pointer;
+        }
+        /* Overlay Lightbox Media dengan Bingkai & Tombol X */
+        .media-lightbox {
+            position: fixed;
+            inset: 0;
+            z-index: 2050;
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+        .media-lightbox.is-open { display: flex; }
+        .media-lightbox-frame {
+            position: relative;
+            background: #ffffff;
+            padding: 2.55rem 0.65rem 0.65rem;
+            border-radius: 1.1rem;
+            box-shadow: 0 24px 60px -12px rgba(15, 23, 42, 0.45);
+            max-width: min(92vw, 760px);
+            max-height: 88vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .media-lightbox-close {
+            position: absolute;
+            top: 0.45rem;
+            right: 0.55rem;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            border: none;
+            background: #F0F3F8;
+            color: var(--mist-ink);
+            font-size: 1.15rem;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+        .media-lightbox-close:hover { background: #FCDFE4; color: #8C2D3E; }
+        .media-lightbox-img {
+            display: block;
+            max-width: 100%;
+            max-height: calc(88vh - 3.3rem);
+            border-radius: 0.7rem;
+            object-fit: contain;
+        }
         .star-btn {
             border: none;
             background: transparent;
@@ -574,7 +669,16 @@ $curStatusLabel = $statusLabels[$ticket['status']] ?? $ticket['status'];
                 }
                 ?>
                 <div class="cs-bubble-row <?= $rowClass ?>" data-msg-id="<?= (int) $m['id'] ?>">
-                    <div class="cs-bubble"><?= e($m['message']) ?></div>
+                    <div class="cs-bubble">
+                        <?php if (!empty($m['attachment'])): ?>
+                            <a href="<?= e(base_url('uploads/' . $m['attachment'])) ?>" class="d-block js-media-lightbox <?= trim((string) $m['message']) !== '' ? 'mb-2' : '' ?>">
+                                <img src="<?= e(base_url('uploads/' . $m['attachment'])) ?>" alt="Lampiran gambar" class="cs-media-img">
+                            </a>
+                        <?php endif; ?>
+                        <?php if (trim((string) $m['message']) !== ''): ?>
+                            <div class="cs-text"><?= e($m['message']) ?></div>
+                        <?php endif; ?>
+                    </div>
                     <?php if ($st !== 'system'): ?>
                         <div class="cs-meta">
                             <?php
@@ -625,21 +729,40 @@ $curStatusLabel = $statusLabels[$ticket['status']] ?? $ticket['status'];
                 <?php endif; ?>
             </div>
 
-            <form id="csForm" method="post" action="<?= e(base_url('support/api.php')) ?>" class="cs-input-row <?= $ticket['status'] === 'closed' ? 'd-none' : '' ?>">
+            <div id="csMediaPreview" class="cs-media-preview d-none">
+                <img id="csMediaThumb" src="" alt="Pratinjau gambar">
+                <div class="flex-grow-1 min-w-0">
+                    <div id="csMediaName" class="fw-semibold text-truncate"></div>
+                    <div class="text-muted" style="font-size: 0.7rem;">Siap dikirim (opsional tambah keterangan)</div>
+                </div>
+                <button type="button" id="csMediaClear" class="btn-close" aria-label="Batal pilih gambar"></button>
+            </div>
+
+            <form id="csForm" method="post" action="<?= e(base_url('support/api.php')) ?>" enctype="multipart/form-data" class="cs-input-row <?= $ticket['status'] === 'closed' ? 'd-none' : '' ?>">
                 <?= csrfInput() ?>
                 <input type="hidden" name="ticket_id" value="<?= (int) $ticketId ?>">
+                <input type="file" id="csMediaInput" name="media" accept="image/jpeg,image/png,image/webp" class="d-none">
+                <button type="button" id="csMediaBtn" class="cs-attach-btn" title="Kirim Gambar / Screenshot" aria-label="Kirim Gambar">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                </button>
                 <textarea id="csInput"
                           name="message"
                           rows="1"
                           maxlength="1000"
                           class="cs-textarea"
-                          placeholder="<?= $actingAsAdmin ? 'Tulis balasan sebagai CS Admin...' : 'Tulis pertanyaan atau kendala Anda...' ?>"
-                          required></textarea>
+                          placeholder="<?= $actingAsAdmin ? 'Tulis balasan sebagai CS Admin...' : 'Tulis pertanyaan atau kendala Anda...' ?>"></textarea>
                 <button type="submit" id="csSendBtn" class="cs-send-btn" aria-label="Kirim">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
                 </button>
             </form>
         </footer>
+    </div>
+
+    <div id="csMediaLightbox" class="media-lightbox" role="dialog" aria-modal="true" aria-label="Pratinjau gambar">
+        <div class="media-lightbox-frame">
+            <button type="button" id="csMediaLightboxClose" class="media-lightbox-close" aria-label="Tutup">&times;</button>
+            <img id="csMediaLightboxImg" src="" alt="Pratinjau gambar" class="media-lightbox-img">
+        </div>
     </div>
 
 <script>
@@ -656,6 +779,12 @@ $curStatusLabel = $statusLabels[$ticket['status']] ?? $ticket['status'];
     var closedPanel  = document.getElementById('csClosedPanel');
     var ratingBox    = document.getElementById('csRatingBox');
     var ratingDone   = document.getElementById('csRatingDone');
+    var mediaInput   = document.getElementById('csMediaInput');
+    var mediaBtn     = document.getElementById('csMediaBtn');
+    var mediaPreview = document.getElementById('csMediaPreview');
+    var mediaThumb   = document.getElementById('csMediaThumb');
+    var mediaName    = document.getElementById('csMediaName');
+    var mediaClear   = document.getElementById('csMediaClear');
 
     var ticketId        = <?= (int) $ticketId ?>;
     var ticketStatus    = <?= json_encode($ticket['status']) ?>;
@@ -666,6 +795,18 @@ $curStatusLabel = $statusLabels[$ticket['status']] ?? $ticket['status'];
     var escalateUnlocked = <?= $canShowEscalateInitial ? 'true' : 'false' ?>;
     var isFetching      = false;
     var pollTimer       = null;
+    var selectedFile    = null;
+    var previewObjUrl   = null;
+
+    function clearSelectedMedia() {
+        selectedFile = null;
+        if (mediaInput) mediaInput.value = '';
+        if (previewObjUrl) {
+            URL.revokeObjectURL(previewObjUrl);
+            previewObjUrl = null;
+        }
+        if (mediaPreview) mediaPreview.classList.add('d-none');
+    }
 
     function scrollToBottom() {
         box.scrollTop = box.scrollHeight;
@@ -718,7 +859,23 @@ $curStatusLabel = $statusLabels[$ticket['status']] ?? $ticket['status'];
 
         var bubble = document.createElement('div');
         bubble.className = 'cs-bubble';
-        bubble.textContent = msg.message;
+        if (msg.attachment_url) {
+            var aImg = document.createElement('a');
+            aImg.href = msg.attachment_url;
+            aImg.className = 'd-block js-media-lightbox' + (msg.message ? ' mb-2' : '');
+            var img = document.createElement('img');
+            img.src = msg.attachment_url;
+            img.alt = 'Lampiran gambar';
+            img.className = 'cs-media-img';
+            aImg.appendChild(img);
+            bubble.appendChild(aImg);
+        }
+        if (msg.message) {
+            var txtDiv = document.createElement('div');
+            txtDiv.className = 'cs-text';
+            txtDiv.textContent = msg.message;
+            bubble.appendChild(txtDiv);
+        }
         row.appendChild(bubble);
 
         if (msg.sender_type !== 'system') {
@@ -808,10 +965,12 @@ $curStatusLabel = $statusLabels[$ticket['status']] ?? $ticket['status'];
     function sendMessage() {
         if (ticketStatus === 'closed') return;
         var text = input.value.trim();
-        if (!text) return;
+        var file = selectedFile;
+        if (!text && !file) return;
 
         showError('');
-        var tempRow = buildRow({ is_mine: true, sender_type: 'user', message: text }, true);
+        var tempUrl = file ? URL.createObjectURL(file) : null;
+        var tempRow = buildRow({ is_mine: true, sender_type: 'user', message: text, attachment_url: tempUrl }, true);
         box.appendChild(tempRow);
 
         var typingRow = null;
@@ -825,10 +984,25 @@ $curStatusLabel = $statusLabels[$ticket['status']] ?? $ticket['status'];
 
         input.value = '';
         autoResize();
+        if (file) clearSelectedMedia();
         sendBtn.disabled = true;
 
-        postAction({ action: 'send_message', message: text })
+        var fd = new FormData();
+        fd.append('csrf_token', csrfToken);
+        fd.append('ticket_id', String(ticketId));
+        fd.append('action', 'send_message');
+        fd.append('message', text);
+        if (file) fd.append('media', file);
+
+        fetch(apiUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json' },
+            body: fd
+        })
+        .then(parseJsonResponse)
         .then(function (data) {
+            if (tempUrl) URL.revokeObjectURL(tempUrl);
             if (typingRow && typingRow.parentNode) typingRow.remove();
             if (data.ticket_status) applyStatusUI(data.ticket_status, data.status_label);
             if (Array.isArray(data.messages) && data.messages.length > 0) {
@@ -854,9 +1028,10 @@ $curStatusLabel = $statusLabels[$ticket['status']] ?? $ticket['status'];
             scrollToBottom();
         })
         .catch(function (err) {
+            if (tempUrl) URL.revokeObjectURL(tempUrl);
             if (typingRow && typingRow.parentNode) typingRow.remove();
             if (tempRow.parentNode) tempRow.remove();
-            if (!input.value.trim()) {
+            if (text && !input.value.trim()) {
                 input.value = text;
                 autoResize();
             }
@@ -865,6 +1040,30 @@ $curStatusLabel = $statusLabels[$ticket['status']] ?? $ticket['status'];
         .finally(function () {
             sendBtn.disabled = false;
         });
+    }
+
+    if (mediaBtn && mediaInput) {
+        mediaBtn.addEventListener('click', function () { mediaInput.click(); });
+        mediaInput.addEventListener('change', function () {
+            var f = mediaInput.files && mediaInput.files[0];
+            if (!f) { clearSelectedMedia(); return; }
+            if (f.size > 5 * 1024 * 1024) {
+                showError('Ukuran gambar maksimal 5 MB.');
+                clearSelectedMedia();
+                return;
+            }
+            showError('');
+            selectedFile = f;
+            if (previewObjUrl) URL.revokeObjectURL(previewObjUrl);
+            previewObjUrl = URL.createObjectURL(f);
+            mediaThumb.src = previewObjUrl;
+            mediaName.textContent = f.name;
+            mediaPreview.classList.remove('d-none');
+            input.focus();
+        });
+    }
+    if (mediaClear) {
+        mediaClear.addEventListener('click', clearSelectedMedia);
     }
 
     if (escalateBtn) {
@@ -935,6 +1134,38 @@ $curStatusLabel = $statusLabels[$ticket['status']] ?? $ticket['status'];
     document.addEventListener('visibilitychange', function () {
         if (!document.hidden) fetchUpdates();
         else if (pollTimer) clearTimeout(pollTimer);
+    });
+
+    // Lightbox Overlay saat foto diklik
+    var lb      = document.getElementById('csMediaLightbox');
+    var lbImg   = document.getElementById('csMediaLightboxImg');
+    var lbClose = document.getElementById('csMediaLightboxClose');
+
+    function openLightbox(src) {
+        if (!lb || !lbImg || !src) return;
+        lbImg.src = src;
+        lb.classList.add('is-open');
+    }
+    function closeLightbox() {
+        if (!lb) return;
+        lb.classList.remove('is-open');
+        if (lbImg) lbImg.src = '';
+    }
+
+    box.addEventListener('click', function (e) {
+        var link = e.target.closest('.js-media-lightbox');
+        if (!link) return;
+        e.preventDefault();
+        openLightbox(link.getAttribute('href'));
+    });
+    if (lbClose) lbClose.addEventListener('click', closeLightbox);
+    if (lb) {
+        lb.addEventListener('click', function (e) {
+            if (e.target === lb) closeLightbox();
+        });
+    }
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closeLightbox();
     });
 
     scrollToBottom();
