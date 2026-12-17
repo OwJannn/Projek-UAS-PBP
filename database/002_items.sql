@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS items (
     user_id INT NOT NULL,
     category_id INT NOT NULL,
     location_id INT NOT NULL,
+    latitude DECIMAL(10, 8) NULL DEFAULT NULL,
+    longitude DECIMAL(11, 8) NULL DEFAULT NULL,
     type ENUM('lost', 'found') NOT NULL,
     title VARCHAR(150) NOT NULL,
     description TEXT NOT NULL,
